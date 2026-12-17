@@ -511,12 +511,19 @@ function renderEnd(){
 }
 function renderLobby(){
   const host=G.host===PID;
-  $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div><p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>
+  if(askName&&G.players.some(p=>p.id===PID)){askName=false;setTimeout(()=>openRen(PID),50)}
+  $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div>${LOCAL?`<div class="row"><button class="pri" id="bShare">Poslať odkaz</button><span class="small" id="shareMsg"></span></div><p class="small">Kto otvorí odkaz, rovno si prisadne k stolu. Alebo pošli kód, ostatní ho zadajú cez „Online stôl“ → „Pripojiť sa“.</p>`:`<p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>`}
   <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap">${esc(pn(p))}${p.id===PID?' (ty)':''}${p.bot?' (počítač)':''} ${renBtn(p)}</span></td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
   <div class="small">Žolíky: ${G.set.jokers?'áno':'nie'} · ${G.set.hand} kariet · otvorenie ${G.set.min} b</div>
   <div class="row">${host?`<button id="bBot" ${G.players.length>=4?'disabled':''}>Pridať počítač</button><button class="pri" id="bStart" ${G.players.length<2?'disabled':''}>Začať hru</button>`:'<span class="small">Čaká sa, kým zakladateľ spustí hru.</span>'}<button id="bLeave">Odísť</button></div>`;
 }
-let renId=null;
+let renId=null,LOCAL=false,askName=false;
+async function share(){
+  const url=location.origin+location.pathname+'#stol-'+code,txt='Poď si zahrať Žolíka! Stôl '+code;
+  try{if(navigator.share){await navigator.share({title:'Žolík',text:txt,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);$('shareMsg').textContent='Odkaz je skopírovaný, vlož ho do správy.'}
+  catch{$('shareMsg').textContent=url}
+}
 const canRen=p=>p.id===PID||(mode==='off'&&p.bot)||(mode==='on'&&G.host===PID);
 const renBtn=p=>canRen(p)?`<button class="ren" data-rid="${esc(p.id)}" title="Zmeniť meno" aria-label="Zmeniť meno">✎</button>`:'';
 function openRen(id){const p=G&&G.players.find(x=>x.id===id);if(!p||!canRen(p))return;renId=id;$('rnm2').value=pn(p);$('ren').classList.remove('hide');$('rnm2').focus();$('rnm2').select()}
@@ -618,6 +625,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='bLeave')leave();
   else if(t.dataset&&t.dataset.rid)openRen(t.dataset.rid);
   else if(t.id==='bRen2')rename();
+  else if(t.id==='bShare')share();
   else if(t.id==='bRenX')$('ren').classList.add('hide');
   else if(t.id==='bBot'){const g=clone(G);const k=g.players.filter(p=>p.bot).length;g.players.push({id:'bot'+k+Date.now(),name:funnyNames(1,g.players.map(p=>p.name))[0]+' (PC)',bot:true,hand:[],opened:false,score:0,last:0});commit(g)}
   else if(t.id==='bStart'){const g=clone(G);deal(g);commit(g)}
@@ -681,10 +689,10 @@ const boot=d=>{if(d&&d.G&&!G){mode='off';G=d.G;T=null}render()};
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 (async()=>{
   try{DB=window.claude&&window.claude.use?await window.claude.use('db'):null}catch{DB=null}
-  if(!DB){DB=await localDb();if(DB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+  if(!DB){DB=await localDb();LOCAL=!!DB;if(DB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
   $('onNo').textContent=DB?'':'Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.';
   $('onNo').classList.toggle('hide',!!DB);$('onYes').classList.toggle('hide',!DB);
-  const m=/^#stol-([A-Z]{4})$/.exec(location.hash);if(DB&&m&&!G)joinOnline(m[1]);
+  const m=/^#stol-([A-Z]{4})$/.exec(location.hash);if(DB&&m&&!G){if(!LS.get('zolik.name'))askName=true;joinOnline(m[1])}
 })();
 setTimeout(()=>{if(!DB)$('onNo').textContent='Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.'},12000);
 }
