@@ -196,7 +196,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.17.7</div>
+<div id="ver">verzia 2026.12.17.8</div>
 
 <script>
 {
@@ -540,7 +540,7 @@ function renderEnd(){
 function renderLobby(){
   const host=G.host===PID;
   if(askName&&G.players.some(p=>p.id===PID)){askName=false;setTimeout(()=>openRen(PID),50)}
-  $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div>${LOCAL?`<div class="row"><button class="pri" id="bShare">Poslať odkaz</button><span class="small" id="shareMsg"></span></div><p class="small">Kto otvorí odkaz, rovno si prisadne k stolu. Alebo pošli kód, ostatní ho zadajú cez „Online stôl“ → „Pripojiť sa“.</p>`:`<p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>`}
+  $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div>${LOCAL?`<div class="row"><button class="pri" id="bShare">Skopírovať odkaz</button><span class="small" id="shareMsg"></span></div><p class="small">Kto otvorí odkaz, rovno si prisadne k stolu. Alebo pošli kód, ostatní ho zadajú cez „Online stôl“ → „Pripojiť sa“.</p>`:`<p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>`}
   <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap">${esc(pn(p))}${p.id===PID?' (ty)':''}${p.bot?' (počítač)':''}${inCall(p)?' <b class="call">v hovore</b>':''} ${renBtn(p)}</span></td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
   ${LOCAL?`<div class="row">${callHtml()}<span class="small">Hovor beží počas celej hry. Odporúčame slúchadlá, aby nebolo počuť ozvenu.</span></div>`:''}<div class="small">Žolíky: ${G.set.jokers?'áno':'nie'} · ${G.set.hand} kariet · otvorenie ${G.set.min} b</div>
   <div class="row">${host?`<button id="bBot" ${G.players.length>=4?'disabled':''}>Pridať počítač</button><button class="pri" id="bStart" ${G.players.length<2?'disabled':''}>Začať hru</button>`:'<span class="small">Čaká sa, kým zakladateľ spustí hru.</span>'}<button id="bLeave">Odísť</button></div>`;
@@ -548,9 +548,10 @@ function renderLobby(){
 let renId=null,LOCAL=false,askName=false;
 async function share(){
   const url=location.origin+location.pathname+'#stol-'+code,txt='Poď si zahrať Žolíka! Stôl '+code;
-  try{if(navigator.share){await navigator.share({title:'Žolík',text:txt,url});return}}catch(e){if(e&&e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(url);$('shareMsg').textContent='Odkaz je skopírovaný, vlož ho do správy.'}
-  catch{$('shareMsg').textContent=url}
+  void txt;let ok=false;
+  try{await navigator.clipboard.writeText(url);ok=true}catch{}
+  if(!ok){const t=document.createElement('textarea');t.value=url;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch{}t.remove()}
+  $('shareMsg').textContent=ok?'Odkaz je skopírovaný: '+url:url;
 }
 const canRen=p=>p.id===PID||(mode==='off'&&p.bot)||(mode==='on'&&G.host===PID);
 const renBtn=p=>canRen(p)?`<button class="ren" data-rid="${esc(p.id)}" title="Zmeniť meno" aria-label="Zmeniť meno">✎</button>`:'';
