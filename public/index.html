@@ -196,7 +196,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.17.4</div>
+<div id="ver">verzia 2026.12.17.6</div>
 
 <script>
 {
@@ -222,7 +222,7 @@ function analyze(g){
   const cs=nat.map(cd);let best=null,canRun=false;
   if(L<=4&&cs.every(c=>c.r===cs[0].r)&&new Set(cs.map(c=>c.s)).size===cs.length){
     const r=cs[0].r;
-    best={ok:true,type:'set',value:rv(r)*L,order:[...nat].sort((a,b)=>cd(a).s-cd(b).s).map(id=>({id})).concat(jk.map(id=>({id,as:rl(r)})))};
+    best={ok:true,type:'set',value:rv(r)*L,order:[...nat].sort((a,b)=>cd(a).s-cd(b).s).map(id=>({id,v:rv(r)})).concat(jk.map(id=>({id,as:rl(r),v:rv(r)})))};
   }
   if(cs.every(c=>c.s===cs[0].s)){
     for(const hi of [true,false]){
@@ -236,7 +236,7 @@ function analyze(g){
         canRun=true;
         if(!best||v>best.value||(v===best.value&&best.type==='set')){
           const by={};rs.forEach((r,i)=>by[r]=nat[i]);let jj=[...jk];const order=[];
-          for(let k=s;k<s+L;k++)order.push(by[k]!==undefined?{id:by[k]}:{id:jj.shift(),as:rl(k)+SU[cs[0].s]});
+          for(let k=s;k<s+L;k++)order.push(by[k]!==undefined?{id:by[k],v:rv(k)}:{id:jj.shift(),as:rl(k)+SU[cs[0].s],v:rv(k)});
           best={ok:true,type:'run',value:v,order};
         }
       }
@@ -334,8 +334,9 @@ function moveCards(ids,dest){
     ids=ids.filter(id=>T.hand0.includes(id)&&!T.hand.includes(id));
     if(!ids.length){toast('Karty zo stola si do ruky brať nemôžeš.');return}
   }else if(!T.opened){
-    if(ids.some(id=>old.has(id))&&!openReady()){toast(`Kôpky na stole môžeš meniť, až keď tvoje nové kôpky majú spolu aspoň ${G.set.min} bodov a postupku.`);return}
-    if(dest!=='new'&&T.table[dest]&&T.table[dest].some(id=>old.has(id))&&!openReady()){toast(`Ku kartám na stole môžeš dokladať, až keď tvoje nové kôpky majú spolu aspoň ${G.set.min} bodov a postupku.`);return}
+    T.latch=T.latch||openReady();
+    if(ids.some(id=>old.has(id))&&!T.latch){toast(`Kôpky na stole môžeš meniť, až keď tvoje nové kôpky majú spolu aspoň ${G.set.min} bodov a postupku.`);return}
+    if(dest!=='new'&&T.table[dest]&&T.table[dest].some(id=>old.has(id))&&!T.latch){toast(`Ku kartám na stole môžeš dokladať, až keď tvoje nové kôpky majú spolu aspoň ${G.set.min} bodov a postupku.`);return}
   }
   snap();
   T.hand=T.hand.filter(id=>!ids.includes(id));
@@ -347,7 +348,13 @@ function moveCards(ids,dest){
   T.sel.clear();render();
 }
 function partition(ids){if(ids.length<4||analyze(ids).ok)return [ids];const f=findMelds(ids).max;return f&&f.groups.flat().length===ids.length?f.groups:[ids]}
-function openReady(){const ng=newGroups();return ng.length&&ng.every(g=>analyze(g).ok)&&ng.reduce((s,g)=>s+analyze(g).value,0)>=G.set.min&&ng.some(g=>analyze(g).canRun)}
+// opening: the cards laid from the hand this turn (in valid groups) must be worth the minimum, and one of their groups must be a run
+function openStats(){
+  const pl=new Set(T.hand0.filter(id=>!T.hand.includes(id)));let v=0,run=false;
+  for(const g of T.table){const a=analyze(g);if(!a.ok)continue;let has=false;for(const o of a.order)if(pl.has(o.id)){v+=o.v||0;has=true}if(has&&(a.type==='run'||a.canRun))run=true}
+  return {v,run};
+}
+function openReady(){const o=openStats();return o.v>=G.set.min&&o.run}
 function newGroups(){const old=oldIds();return T.table.filter(g=>g.every(id=>!old.has(id)))}
 function validate(){
   const played=T.hand0.filter(id=>!T.hand.includes(id));
@@ -355,9 +362,9 @@ function validate(){
   const bad=T.table.findIndex(g=>!analyze(g).ok);
   if(bad>=0)return 'Niektorá kôpka na stole nie je platná trojica ani postupka (je orámovaná načerveno).';
   if(!T.opened){
-    const ng=newGroups();const v=ng.reduce((s,g)=>s+analyze(g).value,0);
-    if(v<G.set.min)return `Prvé vyloženie musí mať aspoň ${G.set.min} bodov, máš ${v}.`;
-    if(!ng.some(g=>analyze(g).canRun))return 'Prvé vyloženie musí obsahovať postupku.';
+    const o=openStats();
+    if(o.v<G.set.min)return `Prvé vyloženie musí mať aspoň ${G.set.min} bodov z tvojich kariet, máš ${o.v}.`;
+    if(!o.run)return 'Prvé vyloženie musí obsahovať postupku.';
   }
   return null;
 }
@@ -446,9 +453,15 @@ function handView(ids){
   const fresh=ids.filter(id=>!pos.has(id));
   if(fresh.length===ids.length&&ids.length>1)order=sortHand(ids);
   else if(fresh.length){
-    const known=ids.filter(id=>pos.has(id)).sort((a,b)=>pos.get(a)-pos.get(b));
-    if(sortHand(known).join()===known.join()){const all=sortHand(ids);order=all.concat(order.filter(id=>!ids.includes(id)))}
-    else order=order.concat(fresh);
+    // a new card goes next to the card it follows in the sort order, even in a hand arranged by hand
+    const all=sortHand(ids);
+    for(const f of fresh){
+      const i=all.indexOf(f);let prev=null,next=null;
+      for(let j=i-1;j>=0;j--)if(order.includes(all[j])&&!fresh.includes(all[j])){prev=all[j];break}
+      if(prev==null)for(let j=i+1;j<all.length;j++)if(order.includes(all[j])&&!fresh.includes(all[j])){next=all[j];break}
+      const at=prev!=null?order.indexOf(prev)+1:next!=null?order.indexOf(next):order.length;
+      order.splice(at,0,f);
+    }
   }
   const p2=new Map(order.map((id,i)=>[id,i]));
   return [...ids].sort((a,b)=>p2.get(a)-p2.get(b));
@@ -502,7 +515,7 @@ function render(){
   if(G.status==='play'){
     if(T){
       st=`<b>Si na ťahu.</b>`;
-      if(!T.opened){const ng=newGroups();const v=ng.reduce((s,g)=>s+(analyze(g).value||0),0);const run=ng.some(g=>analyze(g).canRun);
+      if(!T.opened){const o=openStats(),v=o.v,run=o.run;
         st+=` <span class="tag ${v>=G.set.min?'ok':'no'}">Body: ${v} / ${G.set.min}</span><span class="tag ${run?'ok':'no'}">Postupka ${run?'áno':'chýba'}</span>`}
       const nsel=sel.size;if(nsel){const ids=[...sel],pt=partition(ids),ok=pt.every(g=>analyze(g).ok);
         const v=ok?pt.reduce((x,g)=>x+analyze(g).value,0):ids.reduce((x,id)=>x+(isJ(id)?0:rv(cd(id).r)),0);

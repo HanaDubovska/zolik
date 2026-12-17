@@ -1,6 +1,6 @@
 {
   "name": "zolik",
-  "version": "2026.12.17.4",
+  "version": "2026.12.17.6",
   "private": true,
   "main": "server.js",
   "dependencies": {
