@@ -33,6 +33,8 @@ function push(w) {
 }
 
 const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+const TYPES = { 'manifest.webmanifest': 'application/manifest+json', 'sw.js': 'text/javascript; charset=utf-8', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'apple-touch-icon.png': 'image/png', 'favicon.png': 'image/png' };
+const files = Object.fromEntries(Object.keys(TYPES).map(f => [f, fs.readFileSync(path.join(__dirname, 'public', f))]));
 const send = (res, code, body, type = 'text/plain; charset=utf-8') => {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(body);
@@ -66,6 +68,11 @@ http.createServer((req, res) => {
     });
     return;
   }
-  if (req.method === 'GET' && (p === '/' || p.endsWith('/index.html') || !p.startsWith('/api/'))) return send(res, 200, page, 'text/html; charset=utf-8');
+  const base = p.split('/').pop();
+  if (req.method === 'GET' && files[base]) {
+    res.writeHead(200, { 'Content-Type': TYPES[base], 'Cache-Control': base === 'sw.js' ? 'no-cache' : 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(files[base]);
+  }
+  if (req.method === 'GET' && (p === '/' || p.endsWith('/index.html') || !p.startsWith('/api/'))) return send(res, 200, page, 'text/html; charset=utf-8'); // no-store so updates show at once
   send(res, 404, 'not found');
 }).listen(PORT, () => console.log('Žolík beží na porte ' + PORT));

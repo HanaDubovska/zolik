@@ -1,0 +1,16 @@
+{
+  "name": "Žolík",
+  "short_name": "Žolík",
+  "description": "Kartová hra Žolík pre 2 až 4 hráčov",
+  "lang": "sk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a3d49",
+  "theme_color": "#0a3d49",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

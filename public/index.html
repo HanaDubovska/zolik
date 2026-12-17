@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Žolík</title>
 <meta name="claude:search" content="Kartová hra Žolík (skladaný, americký žolík) v prehliadači pre 2 až 4 hráčov, proti počítaču alebo online pri spoločnom stole. Hráči ťahajú karty a vykladajú trojice a postupky, viac kariet naraz, s automatickým triedením ruky a návrhom kombinácií. Rummy podobná hra na modrozelenom plátne s bielymi kartami.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0a3d49">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Žolík">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -438,20 +446,20 @@ function reorder(ids,before,after){
   order.splice(i,0,...ids);
 }
 // highlight of new cards
-let seen={},hlUntil=new Map(),hlTimer=null;
+// highlight: new table cards stay marked until the next move; a drawn card until my next move
+let seen={},hlT=new Set(),hlH=new Set();
 function trackNew(){
   const mi=me();const tb=new Set(G.table.flat()),hd=new Set(mi>=0?G.players[mi].hand:[]);
   if(seen.seq!==G.seq){
-    if(seen.seq!=null&&seen.round===G.round&&G.status==='play'){
-      const until=Date.now()+3000;
-      for(const id of tb)if(!seen.tb.has(id))hlUntil.set(id,until);
-      for(const id of hd)if(!seen.hd.has(id)&&!seen.tb.has(id))hlUntil.set(id,until);
-      clearTimeout(hlTimer);hlTimer=setTimeout(()=>{if(G)render()},3100);
-    }
-    seen={seq:G.seq,round:G.round,tb,hd};
+    if(seen.seq!=null&&seen.round===G.round){
+      hlT=new Set([...tb].filter(id=>!seen.tb.has(id)));
+      const nh=[...hd].filter(id=>!seen.hd.has(id)&&!seen.tb.has(id));
+      if(seen.turn===mi||nh.length)hlH=new Set(nh);
+    }else{hlT=new Set();hlH=new Set()}
+    seen={seq:G.seq,round:G.round,turn:G.turn,tb,hd};
   }
 }
-const isHl=id=>(hlUntil.get(id)||0)>Date.now();
+const isHl=id=>hlT.has(id)||hlH.has(id);
 function render(){
   if(!G){$('menu').classList.remove('hide');$('game').classList.add('hide');$('lobby').classList.add('hide');$('endo').classList.add('hide');return}
   $('menu').classList.add('hide');$('game').classList.remove('hide');
@@ -660,7 +668,7 @@ const boot=d=>{if(d&&d.G&&!G){mode='off';G=d.G;T=null}render()};
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 (async()=>{
   try{DB=window.claude&&window.claude.use?await window.claude.use('db'):null}catch{DB=null}
-  if(!DB)DB=await localDb();
+  if(!DB){DB=await localDb();if(DB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
   $('onNo').textContent=DB?'':'Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.';
   $('onNo').classList.toggle('hide',!!DB);$('onYes').classList.toggle('hide',!DB);
   const m=/^#stol-([A-Z]{4})$/.exec(location.hash);if(DB&&m&&!G)joinOnline(m[1]);
