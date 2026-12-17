@@ -1,0 +1,21 @@
+services:
+  zolik:
+    image: ghcr.io/hanadubovska/zolik:latest
+    container_name: zolik
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - zolik-data:/data
+    networks:
+      - cf-proxy
+    # no "ports:" on purpose: reachable only through the cf-proxy network
+
+volumes:
+  zolik-data:
+
+networks:
+  cf-proxy:
+    external: true

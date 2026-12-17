@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Žolík</title>
+<meta name="claude:search" content="Kartová hra Žolík (skladaný, americký žolík) v prehliadači pre 2 až 4 hráčov, proti počítaču alebo online pri spoločnom stole. Hráči ťahajú karty a vykladajú trojice a postupky, viac kariet naraz, s automatickým triedením ruky a návrhom kombinácií. Rummy podobná hra na modrozelenom plátne s bielymi kartami.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--felt:#0e5160;--felt2:#0a3d49;--deep:#072c35;--ink:#f3f7f7;--muted:#a9c6cb;--acc:#ff7a59;--ok:#7be0a8;--bad:#ff5d6c;--card:#fff;--red:#c8213a;--blk:#18181b;--cw:clamp(42px,5.4vw,64px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt2) 70%,var(--deep));color:var(--ink);font:16px/1.45 Lexend,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;min-height:44px;padding:8px 16px;cursor:pointer;background:#ffffff1f;color:var(--ink)}
+button:hover:not(:disabled){background:#ffffff33}
+button.pri{background:var(--acc);color:#2a0d05}
+button.pri:hover:not(:disabled){background:#ff9478}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#00000033;color:var(--ink);padding:8px 12px}
+select option{color:#111}
+h1{font-size:clamp(36px,6vw,52px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 10px}
+.hide{display:none!important}
+/* menu */
+#menu{max-width:1040px;margin:0 auto;padding:28px 16px 40px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;margin-bottom:22px}
+.fan{position:relative;height:220px}
+.fan .card{position:absolute;left:50%;top:20px;transform-origin:50% 140%;--cw:86px}
+.lead{color:var(--muted);max-width:56ch;margin:0}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.panel{background:#00000038;border:1px solid #ffffff1a;border-radius:16px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.row label{display:flex;gap:8px;align-items:center}
+.small{font-size:13px;color:var(--muted)}
+.rules{margin-top:18px}
+.rules summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rules li{margin:4px 0;color:#dbe9eb}
+/* game */
+#game{display:grid;grid-template-rows:auto 1fr auto;height:100vh;height:100dvh}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#00000040}
+.top .ttl{font-weight:800;font-size:20px;margin-right:6px}
+.pl{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;background:#ffffff14;font-size:14px}
+.pl.on{background:var(--acc);color:#2a0d05}
+.pl .n{font-weight:600}
+.pl .c{font-size:12px;opacity:.85}
+.info{font-size:13px;color:var(--muted)}
+.deck{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px}
+.back{width:28px;height:38px;border-radius:5px;background:repeating-linear-gradient(45deg,#c8213a 0 4px,#a51830 4px 8px);border:2px solid #fff}
+.mid{overflow:auto;padding:12px}
+#table{display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;min-height:200px}
+.grp{display:flex;padding:8px 10px 8px 8px;border-radius:12px;background:#00000026;border:2px solid transparent;cursor:pointer;position:relative}
+.grp.new{border-color:#ffe08a}
+.grp.bad{border-color:var(--bad);background:#ff5d6c22}
+.grp .pts{position:absolute;top:-9px;right:6px;font-size:11px;background:var(--deep);padding:0 6px;border-radius:8px;color:var(--muted)}
+.grp .card+.card{margin-left:calc(var(--cw)*-.52)}
+.newz{display:grid;place-items:center;min-width:calc(var(--cw)*1.6);height:calc(var(--cw)*1.4 + 20px);border:2px dashed #ffffff55;border-radius:12px;color:var(--muted);font-size:13px;text-align:center;padding:6px;cursor:pointer}
+.drop-hi{outline:3px solid #fff;outline-offset:2px}
+.side{display:flex;flex-direction:column;gap:10px;font-size:13px}
+.side .box{background:#00000030;border-radius:12px;padding:10px}
+.log div{padding:2px 0;color:#d6e6e8}
+.bottom{background:#00000045;padding:8px 12px 12px;border-top:1px solid #ffffff1a}
+.status{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px;margin-bottom:6px;min-height:28px}
+.status b{color:#fff}
+.tag{padding:2px 8px;border-radius:8px;background:#ffffff1a}
+.tag.ok{background:#7be0a833;color:var(--ok)}
+.tag.no{background:#ff5d6c33;color:#ffb3bb}
+#hand{display:flex;flex-wrap:wrap;gap:6px 0;min-height:calc(var(--cw)*1.4 + 14px);padding:10px 4px 4px;align-items:flex-end}
+#hand .card{margin-right:var(--ov,4px)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.acts .sp{flex:1}
+/* card */
+.card{width:var(--cw);height:calc(var(--cw)*1.4);flex:none;background:var(--card);border-radius:calc(var(--cw)*.1);box-shadow:0 1px 0 #0003,0 3px 8px #0004;position:relative;color:var(--blk);user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;transition:transform .12s}
+.card.r{color:var(--red)}
+.card b{position:absolute;left:calc(var(--cw)*.08);top:calc(var(--cw)*.04);font-size:calc(var(--cw)*.3);font-weight:800;line-height:1;letter-spacing:-.04em}
+.card i{position:absolute;left:calc(var(--cw)*.09);top:calc(var(--cw)*.36);font-style:normal;font-size:calc(var(--cw)*.24);line-height:1}
+.card em{position:absolute;right:calc(var(--cw)*.08);bottom:calc(var(--cw)*.06);font-style:normal;font-size:calc(var(--cw)*.5);line-height:1}
+.card.jk{background:linear-gradient(160deg,#fff 55%,#ffe7a8)}
+.card.jk b{color:#7a3df0}
+.card.jk em{font-size:calc(var(--cw)*.44)}
+.card small{position:absolute;left:0;right:0;bottom:-16px;text-align:center;font-size:11px;color:#ffe08a;font-weight:600}
+.card.sel{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 6px 14px #0006}
+.grp .card.sel{transform:translateY(-8px)}
+.card.hl{box-shadow:0 0 0 3px #ffe08a,0 0 22px 4px #ffd34d,0 3px 8px #0004}
+#hand .card.hl{transform:translateY(-6px)}
+.card.fresh{box-shadow:0 0 0 2px #ffe08a,0 3px 8px #0004}
+.ghost{position:fixed;pointer-events:none;z-index:50;display:flex;opacity:.92}
+.ghost .card+.card{margin-left:calc(var(--cw)*-.55)}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1b1b1f;color:#fff;padding:10px 16px;border-radius:10px;z-index:60;max-width:min(92vw,520px);box-shadow:0 6px 20px #0008;font-size:15px}
+.overlay{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:40;padding:16px}
+.dlg{background:var(--felt2);border:1px solid #ffffff2a;border-radius:16px;padding:20px;max-width:640px;width:100%;max-height:90vh;overflow:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-size:14px}
+.mini{display:flex;flex-wrap:wrap;gap:2px;--cw:30px}
+.mini .card{cursor:default}
+.mini .card em{display:none}
+.code{font-size:28px;font-weight:800;letter-spacing:.12em}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.fan{height:170px}}
+@media(max-width:600px){.acts{gap:6px}.acts button{padding:6px 10px;font-size:14px;min-height:40px}.acts .sp{display:none}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<div id="menu">
+  <div class="hero">
+    <div>
+      <h1>Žolík</h1>
+      <p class="lead">Skladaný žolík pre 2 až 4 hráčov. Označ naraz všetky karty, ktoré chceš vyložiť, a polož ich jedným ťuknutím. Ruka sa triedi sama a hra ti vie navrhnúť kombinácie.</p>
+    </div>
+    <div class="fan" id="fan"></div>
+  </div>
+  <div class="panels">
+    <div class="panel">
+      <h2>Hra proti počítaču</h2>
+      <div class="row"><label>Tvoje meno <input id="nm" maxlength="16" placeholder="Hanka"></label></div>
+      <div class="row"><label>Súperi <select id="nbots"><option>1</option><option>2</option><option selected>3</option></select></label></div>
+      <div class="row"><button class="pri" id="bOff">Hrať</button><button id="bCont" class="hide">Pokračovať v rozohranej hre</button></div>
+    </div>
+    <div class="panel">
+      <h2>Online stôl s rodinou</h2>
+      <div id="onNo" class="small">Online stôl sa práve pripája…</div>
+      <div id="onYes" class="hide">
+        <div class="row"><button class="pri" id="bCreate">Založiť nový stôl</button></div>
+        <div class="row"><input id="jcode" maxlength="4" placeholder="Kód stola" style="width:9em;text-transform:uppercase"><button id="bJoin">Pripojiť sa</button></div>
+        <div class="small">Kto založí stôl, pošle ostatným štvorpísmenový kód.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Nastavenia</h2>
+      <div class="row"><label><input type="checkbox" id="sJok" checked style="min-height:auto;width:20px;height:20px"> Hrať so žolíkmi</label></div>
+      <div class="row"><label>Kariet na začiatok <input id="sHand" type="number" min="5" max="20" value="14" style="width:5em"></label></div>
+      <div class="row"><label>Prvé vyloženie aspoň <input id="sMin" type="number" min="0" max="100" value="41" style="width:5em"> bodov</label></div>
+    </div>
+  </div>
+  <details class="rules">
+    <summary>Pravidlá a ovládanie</summary>
+    <ul>
+      <li>Hrá sa s dvoma balíčkami (104 kariet) a voliteľne so 4 žolíkmi. Body: 2 až 10 podľa čísla, J, Q, K po 11, eso 12 (v postupke A‑2‑3 má eso 1), žolík na ruke na konci kola 15.</li>
+      <li>Trojica: 3 alebo 4 karty rovnakej hodnoty, každá inej farby. Postupka: aspoň 3 po sebe idúce karty rovnakej farby (eso môže byť pred dvojkou alebo za kráľom).</li>
+      <li>Na ťahu buď ťaháš jednu kartu, alebo vykladáš. Prvé vyloženie musí mať aspoň 41 bodov a obsahovať postupku. Žolík pri vykladaní platí za kartu, ktorú nahrádza.</li>
+      <li>Po prvom vyložení môžeš od ďalšieho ťahu dokladať a prerábať kombinácie na stole, ale vždy musíš priložiť aspoň jednu kartu z ruky a všetky kôpky musia byť platné. Žolíka zo stola môžeš vymeniť za pravú kartu, musíš ho však v tom istom ťahu vyložiť.</li>
+      <li>Vyhráva, kto sa prvý zbaví všetkých kariet. Ostatným sa pripočítajú trestné body za karty na ruke. Ďalšie kolo začína víťaz.</li>
+      <li>Ovládanie: ťukni na karty v ruke, aby si ich označil(a), potom ťukni na „Nová kôpka“ alebo na kôpku na stole. Keď označíš karty na viac trojíc či postupiek naraz, „Nová kôpka“ ich sama rozdelí na kôpky. Poradie kariet v ruke zmeníš potiahnutím karty na iné miesto. Karty môžeš aj ťahať myšou či prstom. Kartu zo stola označíš rovnako a presunieš ju inam, takto sa kôpky rozdeľujú a prerábajú. „Späť“ vráti posledný krok, „Hotovo“ potvrdí ťah.</li>
+    </ul>
+  </details>
+</div>
+
+<div id="game" class="hide">
+  <div class="top" id="top"></div>
+  <div class="mid">
+    <div id="table"></div>
+  </div>
+  <div class="bottom" data-drop="hand" id="bottom">
+    <div class="status" id="status"></div>
+    <div id="hand" data-drop="hand"></div>
+    <div class="acts">
+      <button class="pri" id="aDone">Hotovo</button>
+      <button id="aDraw">Ťahať kartu</button>
+      <button id="aNew">Nová kôpka</button>
+      <button id="aSug">Navrhnúť</button>
+      <span class="sp"></span>
+      <button id="aSortS">Triediť podľa farby</button>
+      <button id="aSortR">Podľa hodnoty</button>
+      <button id="aUndo">Späť</button>
+      <button id="aReset">Zrušiť zmeny</button>
+    </div>
+  </div>
+</div>
+<div id="lobby" class="overlay hide"><div class="dlg" id="lobbyIn"></div></div>
+<div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
+<div id="toast" class="hide"></div>
+
+<script>
+{
+// ---------- cards ----------
+const SU=['♠','♥','♦','♣'];
+const isJ=id=>id>=104;
+const cd=id=>isJ(id)?{j:1}:{s:Math.floor((id%52)/13),r:id%13+2};
+const rv=r=>r===1?1:r<=10?r:r<=13?11:12;
+const pen=id=>isJ(id)?15:rv(cd(id).r);
+const rl=r=>({1:'A',11:'J',12:'Q',13:'K',14:'A'})[r]||String(r);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function cardHtml(id,o={}){
+  const cls=['card'];if(o.sel)cls.push('sel');if(o.fresh)cls.push('fresh');if(o.hl)cls.push('hl');
+  if(isJ(id))return `<div class="${cls.join(' ')} jk" data-id="${id}"><b>Ž</b><em>★</em>${o.as?`<small>${o.as}</small>`:''}</div>`;
+  const c=cd(id);if(c.s===1||c.s===2)cls.push('r');
+  return `<div class="${cls.join(' ')}" data-id="${id}"><b>${rl(c.r)}</b><i>${SU[c.s]}</i><em>${SU[c.s]}</em></div>`;
+}
+// group analysis: valid set or run, value, display order
+function analyze(g){
+  if(g.length<3)return {ok:false};
+  const nat=g.filter(x=>!isJ(x)),jk=g.filter(isJ),L=g.length;
+  if(!nat.length)return {ok:false};
+  const cs=nat.map(cd);let best=null,canRun=false;
+  if(L<=4&&cs.every(c=>c.r===cs[0].r)&&new Set(cs.map(c=>c.s)).size===cs.length){
+    const r=cs[0].r;
+    best={ok:true,type:'set',value:rv(r)*L,order:[...nat].sort((a,b)=>cd(a).s-cd(b).s).map(id=>({id})).concat(jk.map(id=>({id,as:rl(r)})))};
+  }
+  if(cs.every(c=>c.s===cs[0].s)){
+    for(const hi of [true,false]){
+      const rs=cs.map(c=>c.r===14&&!hi?1:c.r);
+      if(new Set(rs).size!==rs.length)continue;
+      const mn=Math.min(...rs),mx=Math.max(...rs);
+      if(mx-mn+1>L)continue;
+      for(let s=Math.max(1,mx-L+1);s<=Math.min(mn,15-L);s++){
+        if(s===1&&s+L-1>=14)continue;
+        let v=0;for(let k=s;k<s+L;k++)v+=rv(k);
+        canRun=true;
+        if(!best||v>best.value||(v===best.value&&best.type==='set')){
+          const by={};rs.forEach((r,i)=>by[r]=nat[i]);let jj=[...jk];const order=[];
+          for(let k=s;k<s+L;k++)order.push(by[k]!==undefined?{id:by[k]}:{id:jj.shift(),as:rl(k)+SU[cs[0].s]});
+          best={ok:true,type:'run',value:v,order};
+        }
+      }
+    }
+  }
+  if(!best)return {ok:false};
+  best.canRun=canRun;return best;
+}
+// find melds in a hand
+function findMelds(hand){
+  const pool={},jk=hand.filter(isJ),J=jk.length;
+  for(const id of hand)if(!isJ(id)){const c=cd(id),k=c.s*15+c.r;(pool[k]=pool[k]||[]).push(id)}
+  const key=(s,r)=>s*15+(r===1?14:r),has=(s,r)=>!!pool[key(s,r)];
+  const C=[];
+  for(let s=0;s<4;s++)for(let a=1;a<=12;a++)for(let b=a+2;b<=14;b++){
+    if(a===1&&b===14)continue;
+    const keys=[];let miss=0,v=0;
+    for(let k=a;k<=b;k++){v+=rv(k);if(has(s,k))keys.push(key(s,k));else miss++}
+    if(miss>Math.min(J,2)||keys.length<2)continue;
+    if((!has(s,a)||!has(s,b))&&b-a!==2)continue;
+    C.push({keys,j:miss,v,run:1,n:b-a+1});
+  }
+  for(let r=2;r<=14;r++){
+    const S=[0,1,2,3].filter(s=>has(s,r));
+    const subs=[[]];for(const s of S)for(const x of [...subs])subs.push([...x,s]);
+    for(const x of subs){
+      const ks=x.map(s=>key(s,r));
+      if(x.length>=3)C.push({keys:ks,j:0,v:rv(r)*x.length,run:0,n:x.length});
+      if(J&&x.length>=2&&x.length<=3)C.push({keys:ks,j:1,v:rv(r)*(x.length+1),run:0,n:x.length+1});
+    }
+  }
+  C.sort((a,b)=>b.n-a.n||b.v-a.v);
+  const cnt={};for(const k in pool)cnt[k]=pool[k].length;
+  let nodes=0,bestOpen=null,bestMax=null;const ch=[];
+  (function dfs(i,jl,val,n,run){
+    if(++nodes>25000)return;
+    if(run&&(!bestOpen||val>bestOpen.val))bestOpen={val,ch:[...ch]};
+    if(ch.length&&(!bestMax||n*1000+val>bestMax.n*1000+bestMax.val))bestMax={val,n,ch:[...ch]};
+    for(let x=i;x<C.length;x++){
+      const c=C[x];if(c.j>jl||!c.keys.every(k=>cnt[k]>0))continue;
+      c.keys.forEach(k=>cnt[k]--);ch.push(x);
+      dfs(x,jl-c.j,val+c.v,n+c.n,run||c.run);
+      ch.pop();c.keys.forEach(k=>cnt[k]++);
+    }
+  })(0,J,0,0,0);
+  const build=b=>{if(!b)return null;const p={};for(const k in pool)p[k]=[...pool[k]];const jj=[...jk];
+    return {val:b.val,groups:b.ch.map(x=>C[x].keys.map(k=>p[k].shift()).concat(jj.splice(0,C[x].j)))}};
+  return {open:build(bestOpen),max:build(bestMax)};
+}
+// ---------- state ----------
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const PID=LS.get('zolik.pid')||('p'+Math.random().toString(36).slice(2,10));LS.set('zolik.pid',PID);
+const $=id=>document.getElementById(id);
+let G=null,mode=null,T=null,sortMode=LS.get('zolik.sort')||'suit',DB=null,unsubs=[],botTimer=null,code=null;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const me=()=>G?(mode==='off'?0:G.players.findIndex(p=>p.id===PID)):-1;
+const myTurn=()=>G&&G.status==='play'&&G.turn===me()&&me()>=0;
+function settings(){return {jokers:$('sJok').checked,hand:Math.max(5,Math.min(20,+$('sHand').value||14)),min:Math.max(0,Math.min(100,+$('sMin').value||0))}}
+function shuffle(a){const r=new Uint32Array(a.length);crypto.getRandomValues(r);for(let i=a.length-1;i>0;i--){const j=r[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function deal(g){
+  const deck=shuffle([...Array(g.set.jokers?108:104).keys()]);
+  g.players.forEach(p=>{p.hand=deck.splice(0,g.set.hand);p.opened=false});
+  g.deck=deck;g.table=[];g.turn=g.starter;g.pass=0;g.status='play';g.winner=-1;
+  addLog(g,`Kolo ${g.round}: začína ${g.players[g.starter].name}.`);
+}
+function addLog(g,t){g.log=[...(g.log||[]),t].slice(-8)}
+function nextTurn(g){g.turn=(g.turn+1)%g.players.length}
+function endRound(g,w){
+  g.players.forEach((p,i)=>{p.last=i===w?0:p.hand.reduce((s,id)=>s+pen(id),0);p.score+=p.last});
+  g.winner=w;g.status='end';
+  if(w<0){let m=0;g.players.forEach((p,i)=>{if(p.last<g.players[m].last)m=i});g.starter=m;addLog(g,'Balíček sa minul a nikto už nemohol hrať.')}
+  else{g.starter=w;addLog(g,`${g.players[w].name} sa zbavil(a) všetkých kariet!`)}
+}
+function commit(g){
+  g.seq=(g.seq||0)+1;G=g;T=null;
+  if(mode==='off')LS.set('zolik.off',G);
+  else if(DB&&code)DB.doc('stoly/'+code).set(clone(G)).catch(e=>toast('Uloženie zlyhalo: '+(e&&e.code||'chyba')));
+  render();
+}
+// ---------- turn (local) ----------
+function ensureT(){
+  if(!myTurn()){T=null;return}
+  if(T&&T.seq===G.seq)return;
+  const P=G.players[me()];
+  T={seq:G.seq,hand0:[...P.hand],table0:G.table.map(g=>[...g]),hand:[...P.hand],table:G.table.map(g=>[...g]),sel:new Set(),hist:[],opened:P.opened};
+}
+function snap(){T.hist.push({hand:[...T.hand],table:T.table.map(g=>[...g])});if(T.hist.length>60)T.hist.shift()}
+const oldIds=()=>new Set(T.table0.flat());
+function moveCards(ids,dest){
+  if(!T)return;
+  const old=oldIds();ids=ids.filter(id=>T.hand.includes(id)||T.table.some(g=>g.includes(id)));
+  if(!ids.length)return;
+  if(dest==='hand'){
+    ids=ids.filter(id=>T.hand0.includes(id)&&!T.hand.includes(id));
+    if(!ids.length){toast('Karty zo stola si do ruky brať nemôžeš.');return}
+  }else if(!T.opened){
+    if(ids.some(id=>old.has(id))){toast('Kôpky na stole môžeš meniť až po svojom prvom vyložení.');return}
+    if(dest!=='new'&&T.table[dest]&&T.table[dest].some(id=>old.has(id))){toast('Dokladať na stôl môžeš až v ťahu po prvom vyložení.');return}
+  }
+  snap();
+  T.hand=T.hand.filter(id=>!ids.includes(id));
+  T.table=T.table.map(g=>g.filter(id=>!ids.includes(id)));
+  if(dest==='hand')T.hand.push(...ids);
+  else if(dest==='new')T.table.push(...partition(ids));
+  else T.table[dest].push(...ids);
+  T.table=T.table.filter(g=>g.length);
+  T.sel.clear();render();
+}
+function partition(ids){if(ids.length<4||analyze(ids).ok)return [ids];const f=findMelds(ids).max;return f&&f.groups.flat().length===ids.length?f.groups:[ids]}
+function newGroups(){const old=oldIds();return T.table.filter(g=>g.every(id=>!old.has(id)))}
+function validate(){
+  const played=T.hand0.filter(id=>!T.hand.includes(id));
+  if(!played.length)return 'Vylož aspoň jednu kartu z ruky, alebo si ťahaj kartu.';
+  const bad=T.table.findIndex(g=>!analyze(g).ok);
+  if(bad>=0)return 'Niektorá kôpka na stole nie je platná trojica ani postupka (je orámovaná načerveno).';
+  if(!T.opened){
+    const ng=newGroups();const v=ng.reduce((s,g)=>s+analyze(g).value,0);
+    if(v<G.set.min)return `Prvé vyloženie musí mať aspoň ${G.set.min} bodov, máš ${v}.`;
+    if(!ng.some(g=>analyze(g).canRun))return 'Prvé vyloženie musí obsahovať postupku.';
+  }
+  return null;
+}
+function doDone(){
+  if(!T)return;const err=validate();if(err){toast(err);return}
+  const g=clone(G),i=me(),P=g.players[i];const n=T.hand0.length-T.hand.length;
+  P.hand=[...T.hand];g.table=T.table.map(x=>[...x]);
+  addLog(g,`${P.name} ${P.opened?'vyložil(a)':'otvoril(a) hru a vyložil(a)'} ${n} ${n===1?'kartu':n<5?'karty':'kariet'}.`);
+  P.opened=true;g.pass=0;
+  if(!P.hand.length)endRound(g,i);else nextTurn(g);
+  commit(g);
+}
+function doDraw(g,i){
+  const P=g.players[i];
+  if(g.deck.length){P.hand.push(g.deck.pop());g.pass=0;addLog(g,`${P.name} si ťahal(a) kartu.`)}
+  else{g.pass=(g.pass||0)+1;addLog(g,`${P.name} nemôže ťahať, pasuje.`);if(g.pass>=g.players.length){endRound(g,-1);return}}
+  nextTurn(g);
+}
+function suggest(){
+  if(!T)return;const f=findMelds(T.hand);const r=T.opened?f.max:(f.open||f.max);
+  if(!r||!r.groups.length){toast('V ruke nevidím žiadnu trojicu ani postupku.');return}
+  snap();const ids=r.groups.flat();T.hand=T.hand.filter(id=>!ids.includes(id));T.table.push(...r.groups);T.sel.clear();
+  if(!T.opened&&r.val<G.set.min)toast(`Našiel som kombinácie za ${r.val} bodov, na otvorenie treba ${G.set.min}. Krok môžeš vrátiť tlačidlom Späť.`);
+  render();
+}
+function layOff(hand,table,allow){
+  let moved=0,ch=true;
+  while(ch){ch=false;
+    for(const id of [...hand]){for(let k=0;k<table.length;k++){if(!allow(k))continue;
+      if(analyze([...table[k],id]).ok){table[k].push(id);hand.splice(hand.indexOf(id),1);moved++;ch=true;break}}}}
+  return moved;
+}
+function addAll(){
+  if(!T)return;if(!T.opened){toast('Dokladať môžeš až po prvom vyložení.');return}
+  snap();const n=layOff(T.hand,T.table,()=>true);
+  if(!n){T.hist.pop();toast('Žiadna karta z ruky sa nedá priamo doložiť.');return}
+  T.sel.clear();render();
+}
+// ---------- bot ----------
+function botPlay(g,i){
+  const P=g.players[i];let hand=[...P.hand];const table=g.table.map(x=>[...x]);const start=hand.length;
+  const f=findMelds(hand);
+  if(!P.opened){
+    if(f.open&&f.open.val>=g.set.min){for(const gr of f.open.groups){table.push(gr);hand=hand.filter(id=>!gr.includes(id))}}
+  }else{
+    if(f.max)for(const gr of f.max.groups){table.push(gr);hand=hand.filter(id=>!gr.includes(id))}
+    layOff(hand,table,()=>true);
+    // swap a joker on the table for a real card, then place the joker
+    for(let k=0;k<table.length;k++){
+      const jx=table[k].find(isJ);if(jx===undefined)continue;
+      for(const id of hand){if(isJ(id))continue;
+        const ng=table[k].filter(x=>x!==jx).concat(id);if(!analyze(ng).ok)continue;
+        const t=k2=>k2!==k&&analyze([...table[k2],jx]).ok;const tk=table.findIndex((_,k2)=>t(k2));
+        if(tk>=0){table[k]=ng;table[tk].push(jx);hand.splice(hand.indexOf(id),1);break}
+      }
+    }
+  }
+  if(hand.length<start&&table.every(x=>analyze(x).ok)){
+    const n=start-hand.length;P.hand=hand;g.table=table;
+    addLog(g,`${P.name} ${P.opened?'vyložil(a)':'otvoril(a) hru a vyložil(a)'} ${n} ${n===1?'kartu':n<5?'karty':'kariet'}.`);
+    P.opened=true;g.pass=0;if(!hand.length)endRound(g,i);else nextTurn(g);
+  }else doDraw(g,i);
+}
+function maybeBot(){
+  clearTimeout(botTimer);
+  if(!G||G.status!=='play')return;
+  const p=G.players[G.turn];if(!p.bot)return;
+  if(mode==='on'&&G.host!==PID)return;
+  const s=G.seq;
+  botTimer=setTimeout(()=>{if(G.seq!==s)return;const g=clone(G);botPlay(g,g.turn);commit(g)},900);
+}
+// ---------- render ----------
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),3800)}
+const SORD=[1,0,2,3]; // ♥ ♠ ♦ ♣ : red and black alternate
+function sortHand(h,m=sortMode){
+  const k=id=>{if(isJ(id))return 9999;const c=cd(id);return m==='suit'?SORD.indexOf(c.s)*100+c.r:c.r*10+SORD.indexOf(c.s)};
+  const r=[...h].sort((a,b)=>k(a)-k(b));
+  if(sortDir<0){const j=r.filter(isJ);return r.filter(id=>!isJ(id)).reverse().concat(j)}
+  return r;
+}
+let order=[],sortDir=LS.get('zolik.dir')||1;
+function handView(ids){
+  const pos=new Map(order.map((id,i)=>[id,i]));
+  const fresh=ids.filter(id=>!pos.has(id));
+  if(fresh.length===ids.length&&ids.length>1)order=sortHand(ids);
+  else if(fresh.length){
+    const known=ids.filter(id=>pos.has(id)).sort((a,b)=>pos.get(a)-pos.get(b));
+    if(sortHand(known).join()===known.join()){const all=sortHand(ids);order=all.concat(order.filter(id=>!ids.includes(id)))}
+    else order=order.concat(fresh);
+  }
+  const p2=new Map(order.map((id,i)=>[id,i]));
+  return [...ids].sort((a,b)=>p2.get(a)-p2.get(b));
+}
+function applySort(m){const mi0=me();const h0=T?T.hand:(G&&mi0>=0?G.players[mi0].hand:[]);const cur=order.filter(id=>h0.includes(id));
+  if(sortMode===m&&(cur.join()===sortHand(h0).join()))sortDir=-sortDir;else if(sortMode!==m)sortDir=1;
+  LS.set('zolik.dir',sortDir);sortMode=m;LS.set('zolik.sort',m);const mi=me();const h=T?T.hand:(G&&mi>=0?G.players[mi].hand:[]);order=sortHand(h).concat(order.filter(id=>!h.includes(id)));render()}
+function reorder(ids,before,after){
+  if(before!=null&&ids.includes(before))return;
+  order=order.filter(id=>!ids.includes(id));
+  let i=before==null?order.length:order.indexOf(before)+(after?1:0);if(i<0)i=order.length;
+  order.splice(i,0,...ids);
+}
+// highlight of new cards
+let seen={},hlUntil=new Map(),hlTimer=null;
+function trackNew(){
+  const mi=me();const tb=new Set(G.table.flat()),hd=new Set(mi>=0?G.players[mi].hand:[]);
+  if(seen.seq!==G.seq){
+    if(seen.seq!=null&&seen.round===G.round&&G.status==='play'){
+      const until=Date.now()+3000;
+      for(const id of tb)if(!seen.tb.has(id))hlUntil.set(id,until);
+      for(const id of hd)if(!seen.hd.has(id)&&!seen.tb.has(id))hlUntil.set(id,until);
+      clearTimeout(hlTimer);hlTimer=setTimeout(()=>{if(G)render()},3100);
+    }
+    seen={seq:G.seq,round:G.round,tb,hd};
+  }
+}
+const isHl=id=>(hlUntil.get(id)||0)>Date.now();
+function render(){
+  if(!G){$('menu').classList.remove('hide');$('game').classList.add('hide');$('lobby').classList.add('hide');$('endo').classList.add('hide');return}
+  $('menu').classList.add('hide');$('game').classList.remove('hide');
+  ensureT();trackNew();
+  const mi=me(),P=G.players[mi];
+  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(p.name)}${i===mi?' (ty)':''}</span><span class="c">${p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
+  // table
+  const tbl=T?T.table:G.table,old=T?oldIds():null,sel=T?T.sel:new Set();
+  $('table').innerHTML=tbl.map((g,k)=>{const a=analyze(g);const ord=a.ok?a.order:g.map(id=>({id}));
+    const isNew=T&&g.some(id=>!old.has(id));
+    return `<div class="grp ${a.ok?'':'bad'} ${isNew?'new':''}" data-drop="${k}">${ord.map(o=>cardHtml(o.id,{as:o.as,sel:sel.has(o.id),fresh:T&&!old.has(o.id),hl:isHl(o.id)})).join('')}</div>`}).join('')
+    +(T?`<div class="newz" data-drop="new">+ nová kôpka</div>`:'')
+    +(!tbl.length&&!T?`<div class="small" style="padding:20px">Stôl je zatiaľ prázdny.</div>`:'');
+  // hand
+  const hand=handView(T?T.hand:(P?P.hand:[]));
+  const hc0=$('hand').querySelector('.card'),hw=$('hand').clientWidth||800,cw=hc0?hc0.offsetWidth:Math.min(64,Math.max(42,innerWidth*.054));
+  const n=hand.length,ov=n>1?Math.min(4,(hw-8-n*cw)/(n-1)):4;
+  $('hand').style.setProperty('--ov',Math.max(ov,-cw*.6)+'px');
+  $('hand').innerHTML=hand.map(id=>cardHtml(id,{sel:sel.has(id),hl:isHl(id)})).join('');
+  // status
+  let st='';
+  if(G.status==='play'){
+    if(T){
+      st=`<b>Si na ťahu.</b>`;
+      if(!T.opened){const ng=newGroups();const v=ng.reduce((s,g)=>s+(analyze(g).value||0),0);const run=ng.some(g=>analyze(g).canRun);
+        st+=` <span class="tag ${v>=G.set.min?'ok':'no'}">Body: ${v} / ${G.set.min}</span><span class="tag ${run?'ok':'no'}">Postupka ${run?'áno':'chýba'}</span>`}
+      const nsel=sel.size;if(nsel){const ids=[...sel],pt=partition(ids),ok=pt.every(g=>analyze(g).ok);
+        const v=ok?pt.reduce((x,g)=>x+analyze(g).value,0):ids.reduce((x,id)=>x+(isJ(id)?0:rv(cd(id).r)),0);
+        st+=` <span class="tag ${ok?'ok':''}">Označené: ${nsel} ${nsel===1?'karta':nsel<5?'karty':'kariet'} · ${v} b${ok?'':(ids.some(isJ)?' (bez žolíka)':'')}</span>`}
+    }else st=`Na ťahu je <b>${esc(G.players[G.turn].name)}</b>…`;
+  }
+  $('status').innerHTML=st;
+  const my=!!T,changed=T&&T.hist.length>0,played=T&&T.hand0.some(id=>!T.hand.includes(id));
+  $('aDone').disabled=!played;$('aDraw').disabled=!my||played;$('aDraw').textContent=G.deck.length?'Ťahať kartu':'Pasovať';
+  $('aNew').disabled=!my||!sel.size;$('aSug').disabled=!my;
+  $('aUndo').disabled=!changed;$('aReset').disabled=!changed;
+  // overlays
+  $('lobby').classList.toggle('hide',G.status!=='lobby');if(G.status==='lobby')renderLobby();
+  $('endo').classList.toggle('hide',G.status!=='end');if(G.status==='end')renderEnd();
+  maybeBot();
+}
+function renderEnd(){
+  const w=G.winner,canNext=mode==='off'||G.host===PID;
+  const rows=G.players.map((p,i)=>`<tr><td>${esc(p.name)}${i===w?' 🏆':''}</td><td><div class="mini">${sortHand(p.hand).map(id=>cardHtml(id)).join('')}</div></td><td>+${p.last}</td><td><b>${p.score}</b></td></tr>`).join('');
+  $('endIn').innerHTML=`<h2>${w>=0?esc(G.players[w].name)+' vyhráva kolo '+G.round+'!':'Kolo '+G.round+' skončilo'}</h2><table><tr><th>Hráč</th><th>Karty na ruke</th><th>Trest</th><th>Spolu</th></tr>${rows}</table><div class="small">Menej bodov je lepšie. Ďalšie kolo začína ${esc(G.players[G.starter].name)}.</div><div class="row">${canNext?'<button class="pri" id="bNext">Ďalšie kolo</button>':'<span class="small">Čaká sa, kým zakladateľ stola spustí ďalšie kolo.</span>'}<button id="bMenu">Do menu</button></div>`;
+}
+function renderLobby(){
+  const host=G.host===PID;
+  $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div><p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>
+  <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td>${esc(p.name)}${p.id===PID?' (ty)':''}${p.bot?' (počítač)':''}</td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
+  <div class="small">Žolíky: ${G.set.jokers?'áno':'nie'} · ${G.set.hand} kariet · otvorenie ${G.set.min} b</div>
+  <div class="row">${host?`<button id="bBot" ${G.players.length>=4?'disabled':''}>Pridať počítač</button><button class="pri" id="bStart" ${G.players.length<2?'disabled':''}>Začať hru</button>`:'<span class="small">Čaká sa, kým zakladateľ spustí hru.</span>'}<button id="bLeave">Odísť</button></div>`;
+}
+// ---------- online ----------
+// own-server store (Docker): same small API as the claude.ai db, over fetch + server-sent events
+async function localDb(){
+  if(!/^https?:$/.test(location.protocol))return null;
+  try{const c=new AbortController();setTimeout(()=>c.abort(),3000);const r=await fetch('api/ping',{signal:c.signal});if(!r.ok||(await r.text())!=='ok')return null}catch{return null}
+  const watch=(q,fn)=>{const es=new EventSource('api/watch?'+q);es.onmessage=e=>fn(JSON.parse(e.data));return ()=>es.close()};
+  return {
+    doc:path=>({path,
+      set:async data=>{const r=await fetch('api/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path,data})});if(!r.ok)throw {code:r.status===413?'invalid_argument':'unavailable'}},
+      onSnapshot:(next)=>watch('doc='+encodeURIComponent(path),d=>next({exists:d!=null,data:()=>d,metadata:{fromCache:false}}))}),
+    collection:path=>({onSnapshot:(next)=>watch('col='+encodeURIComponent(path),arr=>next({docs:arr.map(x=>({id:x.id,exists:true,data:()=>x.data}))}))})
+  };
+}
+function stopOnline(){unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
+function randCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let s='';const r=new Uint32Array(4);crypto.getRandomValues(r);for(const x of r)s+=A[x%A.length];return s}
+function myName(){const n=$('nm').value.trim()||'Hráč';LS.set('zolik.name',n);return n.slice(0,16)}
+async function createOnline(){
+  if(!DB)return;const c=randCode();
+  const g={v:1,status:'lobby',host:PID,set:settings(),players:[{id:PID,name:myName(),hand:[],opened:false,score:0,last:0}],deck:[],table:[],turn:0,starter:0,round:1,pass:0,seq:1,log:[]};
+  try{await DB.doc('stoly/'+c).set(g)}catch(e){toast('Stôl sa nepodarilo založiť ('+(e&&e.code||'chyba')+'). Potrebuješ prístup s právom upravovať.');return}
+  joinOnline(c);
+}
+function joinOnline(c){
+  c=String(c||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(c.length!==4||!DB){toast('Zadaj štvorpísmenový kód stola.');return}
+  stopOnline();code=c;mode='on';G=null;T=null;
+  try{history.replaceState(null,'','#stol-'+c)}catch{}
+  let first=true;const tm=setTimeout(()=>{if(first)toast('Stôl sa zatiaľ nedá načítať, skúšam ďalej…')},10000);
+  unsubs.push(DB.doc('stoly/'+c).onSnapshot(s=>{
+    if(s.metadata.fromCache&&!s.exists)return;
+    clearTimeout(tm);
+    if(!s.exists){if(first){toast('Stôl s kódom '+c+' neexistuje.');leave()}return}
+    const d=clone(s.data());const wasFirst=first;first=false;
+    if(!G||d.seq>=G.seq){G=d;if(T&&T.seq!==G.seq)T=null}
+    if(wasFirst&&!G.players.some(p=>p.id===PID)){
+      if(G.status!=='lobby'){toast('Hra pri tomto stole už beží.');leave();return}
+      DB.doc('stoly/'+c+'/seats/'+PID).set({name:myName(),t:Date.now()}).catch(()=>toast('Nepodarilo sa prisadnúť. Potrebuješ prístup s právom upravovať.'));
+    }
+    render();
+  },e=>{toast('Spojenie so stolom zlyhalo ('+e.code+').')}));
+  unsubs.push(DB.collection('stoly/'+c+'/seats').onSnapshot(q=>{
+    if(!G||G.host!==PID||G.status!=='lobby')return;
+    const g=clone(G);let ch=false;
+    for(const d of q.docs){const v=d.data()||{};if(g.players.length<4&&!g.players.some(p=>p.id===d.id)&&!(g.kicked||[]).includes(d.id)){g.players.push({id:d.id,name:String(v.name||'Hráč').slice(0,16),hand:[],opened:false,score:0,last:0});ch=true}}
+    if(ch)commit(g);
+  },()=>{}));
+}
+function leave(){stopOnline();clearTimeout(botTimer);G=null;T=null;mode=null;try{history.replaceState(null,'',location.pathname+location.search)}catch{}showCont();render()}
+// ---------- offline ----------
+function startOffline(){
+  stopOnline();mode='off';
+  const names=['Babka','Ocko','Mirka'];const n=+$('nbots').value;
+  const g={v:1,status:'play',host:PID,set:settings(),players:[{id:PID,name:myName(),hand:[],opened:false,score:0,last:0}].concat(names.slice(0,n).map((x,i)=>({id:'bot'+i,name:x+' (PC)',bot:true,hand:[],opened:false,score:0,last:0}))),deck:[],table:[],turn:0,starter:0,round:1,pass:0,seq:0,log:[]};
+  deal(g);commit(g);
+}
+function showCont(){$('bCont').classList.toggle('hide',!LS.get('zolik.off'))}
+// ---------- events ----------
+$('bOff').onclick=startOffline;
+$('bCont').onclick=()=>{const g=LS.get('zolik.off');if(!g)return;stopOnline();mode='off';G=g;T=null;render()};
+$('bCreate').onclick=createOnline;
+$('bJoin').onclick=()=>joinOnline($('jcode').value);
+$('jcode').onkeydown=e=>{if(e.key==='Enter')joinOnline($('jcode').value)};
+document.addEventListener('click',e=>{if(e.target.id==='bQuit')leave()});
+$('aDone').onclick=doDone;
+$('aDraw').onclick=()=>{if(!myTurn())return;const g=clone(G);doDraw(g,me());commit(g)};
+$('aNew').onclick=()=>{if(T&&T.sel.size)moveCards([...T.sel],'new')};
+$('aSug').onclick=suggest;
+$('aSortS').onclick=()=>applySort('suit');$('aSortR').onclick=()=>applySort('rank');
+$('aUndo').onclick=()=>{if(!T||!T.hist.length)return;const h=T.hist.pop();T.hand=h.hand;T.table=h.table;T.sel.clear();render()};
+$('aReset').onclick=()=>{if(!T)return;T=null;render()};
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.id==='bNext'){const g=clone(G);g.round++;deal(g);commit(g)}
+  else if(t.id==='bMenu')leave();
+  else if(t.id==='bLeave')leave();
+  else if(t.id==='bBot'){const g=clone(G);const k=g.players.filter(p=>p.bot).length;g.players.push({id:'bot'+k+Date.now(),name:['Robo','Kartár','Žolka'][k%3]+' (PC)',bot:true,hand:[],opened:false,score:0,last:0});commit(g)}
+  else if(t.id==='bStart'){const g=clone(G);deal(g);commit(g)}
+  else if(t.dataset&&t.dataset.kick){const g=clone(G);const p=g.players.splice(+t.dataset.kick,1)[0];g.kicked=[...(g.kicked||[]),p.id];commit(g)}
+});
+// selection + drag
+let drag=null;const ghost=document.createElement('div');ghost.className='ghost hide';document.body.appendChild(ghost);
+function where(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest('[data-drop]')}
+document.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('#game .card[data-id]');if(!el||e.button>0)return;
+  if(!T&&!el.closest('#hand'))return;
+  drag={id:+el.dataset.id,x:e.clientX,y:e.clientY,moved:false};
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){
+    drag.moved=true;drag.ids=T&&T.sel.has(drag.id)?[...T.sel]:[drag.id];
+    ghost.innerHTML=drag.ids.map(id=>cardHtml(id)).join('');ghost.classList.remove('hide');
+  }
+  if(drag.moved){ghost.style.left=(e.clientX-20)+'px';ghost.style.top=(e.clientY-30)+'px';
+    document.querySelectorAll('.drop-hi').forEach(x=>x.classList.remove('drop-hi'));const w=where(e.clientX,e.clientY);if(w)w.classList.add('drop-hi')}
+});
+document.addEventListener('pointerup',e=>{
+  if(!drag)return;const d=drag;drag=null;ghost.classList.add('hide');
+  document.querySelectorAll('.drop-hi').forEach(x=>x.classList.remove('drop-hi'));
+  if(d.moved){const w=where(e.clientX,e.clientY);if(w){const v=w.dataset.drop;
+      if(v==='hand'){
+        const hc=document.elementFromPoint(e.clientX,e.clientY);const c=hc&&hc.closest('#hand .card');
+        const b=c?+c.dataset.id:null,after=c?e.clientX>c.getBoundingClientRect().left+c.offsetWidth/2:false;
+        const fromHand=d.ids.filter(id=>T?T.hand.includes(id):true),fromTable=d.ids.filter(id=>!fromHand.includes(id));
+        reorder(d.ids,b,after);
+        if(T&&fromTable.length)moveCards(fromTable,'hand');else render();
+      }else if(T)moveCards(d.ids,v==='new'?v:+v)}}
+  else if(!T)return;
+  else{
+    const gi=T.table.findIndex(g=>g.includes(d.id));
+    if(gi>=0&&T.sel.size&&[...T.sel].every(id=>T.hand.includes(id)))moveCards([...T.sel],gi);
+    else{if(T.sel.has(d.id))T.sel.delete(d.id);else T.sel.add(d.id);render()}
+  }suppress=true;setTimeout(()=>suppress=false,0);
+});
+document.addEventListener('pointercancel',()=>{drag=null;ghost.classList.add('hide')});
+let suppress=false;
+// click on a group / zone moves selected cards there
+['table','hand'].forEach(id=>$(id).addEventListener('click',e=>{
+  if(suppress||!T||!T.sel.size||e.target.closest('.card'))return;
+  const z=e.target.closest('[data-drop]');if(!z)return;const v=z.dataset.drop;
+  moveCards([...T.sel],v==='new'||v==='hand'?v:+v);
+}));
+$('bottom').addEventListener('click',e=>{if(suppress||!T||!T.sel.size||e.target.closest('.card,button,#hand'))return;moveCards([...T.sel],'hand')});
+addEventListener('keydown',e=>{if(!T||/INPUT|SELECT/.test(e.target.tagName))return;
+  if(e.key==='Enter')doDone();else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('aUndo').click()}else if(e.key==='n'&&T.sel.size)moveCards([...T.sel],'new')});
+addEventListener('resize',()=>{if(G)render()});
+// fan on menu
+$('fan').innerHTML=[[12,1],[13,1],[104],[14,0],[11,2]].map((x,i)=>{const id=x.length>1?x[1]*13+x[0]-2:104;return cardHtml(id).replace('class="card','style="transform:translateX(-50%) rotate('+(i-2)*14+'deg)" class="card')}).join('');
+$('nm').value=LS.get('zolik.name')||'';
+showCont();
+// boot
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>mode==='off'&&G?{G}:{});
+const boot=d=>{if(d&&d.G&&!G){mode='off';G=d.G;T=null}render()};
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
+(async()=>{
+  try{DB=window.claude&&window.claude.use?await window.claude.use('db'):null}catch{DB=null}
+  if(!DB)DB=await localDb();
+  $('onNo').textContent=DB?'':'Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.';
+  $('onNo').classList.toggle('hide',!!DB);$('onYes').classList.toggle('hide',!DB);
+  const m=/^#stol-([A-Z]{4})$/.exec(location.hash);if(DB&&m&&!G)joinOnline(m[1]);
+})();
+setTimeout(()=>{if(!DB)$('onNo').textContent='Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.'},12000);
+}
+</script>
+</body>
+</html>
