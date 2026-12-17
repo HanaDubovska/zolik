@@ -61,7 +61,7 @@ h2{font-size:20px;margin:0 0 10px}
 .side{display:flex;flex-direction:column;gap:10px;font-size:13px}
 .side .box{background:#00000030;border-radius:12px;padding:10px}
 .log div{padding:2px 0;color:#d6e6e8}
-.bottom{background:#00000045;padding:8px 12px 12px;border-top:1px solid #ffffff1a}
+.bottom{background:#00000045;padding:8px 12px 18px;border-top:1px solid #ffffff1a}
 .status{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px;margin-bottom:6px;min-height:28px}
 .status b{color:#fff}
 .tag{padding:2px 8px;border-radius:8px;background:#ffffff1a}
@@ -88,6 +88,7 @@ h2{font-size:20px;margin:0 0 10px}
 .card.fresh{box-shadow:0 0 0 2px #ffe08a,0 3px 8px #0004}
 .ghost{position:fixed;pointer-events:none;z-index:50;display:flex;opacity:.92}
 .ghost .card+.card{margin-left:calc(var(--cw)*-.55)}
+#ver{position:fixed;right:8px;bottom:2px;font-size:13px;color:var(--muted);opacity:.6;pointer-events:none;z-index:5}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1b1b1f;color:#fff;padding:10px 16px;border-radius:10px;z-index:60;max-width:min(92vw,520px);box-shadow:0 6px 20px #0008;font-size:15px}
 .overlay{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:40;padding:16px}
 .dlg{background:var(--felt2);border:1px solid #ffffff2a;border-radius:16px;padding:20px;max-width:640px;width:100%;max-height:90vh;overflow:auto}
@@ -172,6 +173,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
+<div id="ver">verzia 2026.12.17</div>
 
 <script>
 {
