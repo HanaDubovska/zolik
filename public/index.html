@@ -57,7 +57,8 @@ h2{font-size:20px;margin:0 0 10px}
 .info{font-size:13px;color:var(--muted)}
 .deck{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px}
 .back{width:28px;height:38px;border-radius:5px;background:repeating-linear-gradient(45deg,#c8213a 0 4px,#a51830 4px 8px);border:2px solid #fff}
-.mid{overflow:auto;padding:12px}
+.mid{overflow:auto;padding:12px;touch-action:pan-x pan-y}
+.zm{min-width:44px;padding:0;font-size:22px;line-height:1}
 #table{display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;min-height:200px}
 .grp{display:flex;padding:8px 10px 8px 8px;border-radius:12px;background:#00000026;border:2px solid transparent;cursor:pointer;position:relative}
 .grp.new{border-color:#ffe08a}
@@ -415,6 +416,8 @@ function maybeBot(){
   botTimer=setTimeout(()=>{if(G.seq!==s)return;const g=clone(G);botPlay(g,g.turn);commit(g)},900);
 }
 // ---------- render ----------
+let zoom=+LS.get('zolik.zoom')||1;
+function setZoom(z){zoom=Math.max(.4,Math.min(1.6,Math.round(z*100)/100));LS.set('zolik.zoom',zoom);$('table').style.setProperty('--cw',`calc(clamp(42px,5.4vw,64px)*${zoom})`)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),3800)}
 const SORD=[1,0,2,3]; // ♥ ♠ ♦ ♣ : red and black alternate
 function sortHand(h,m=sortMode){
@@ -465,7 +468,7 @@ function render(){
   $('menu').classList.add('hide');$('game').classList.remove('hide');
   ensureT();trackNew();
   const mi=me(),P=G.players[mi];
-  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty) <button class="ren" id="bRenG" title="Zmeniť meno" aria-label="Zmeniť meno">✎</button>':''}</span><span class="c">${p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
+  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty) <button class="ren" id="bRenG" title="Zmeniť meno" aria-label="Zmeniť meno">✎</button>':''}</span><span class="c">${p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
   // table
   const tbl=T?T.table:G.table,old=T?oldIds():null,sel=T?T.sel:new Set();
   $('table').innerHTML=tbl.map((g,k)=>{const a=analyze(g);const ord=(a.ok?a.order:g.map(id=>({id}))).slice().reverse();
@@ -591,6 +594,13 @@ document.addEventListener('keydown',e=>{if(e.target.id==='rnm'&&e.key==='Enter')
 $('jcode').onkeydown=e=>{if(e.key==='Enter')joinOnline($('jcode').value)};
 document.addEventListener('click',e=>{if(e.target.id==='bQuit')leave()});
 $('aDone').onclick=doDone;
+document.addEventListener('click',e=>{if(e.target.id==='zOut')setZoom(zoom-.1);else if(e.target.id==='zIn')setZoom(zoom+.1)});
+document.querySelector('.mid').addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZoom(zoom*(e.deltaY>0?.92:1.08))},{passive:false});
+{let d0=0,z0=1;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);const m=document.querySelector('.mid');
+ m.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e.touches);z0=zoom;drag=null;ghost.classList.add('hide')}},{passive:true});
+ m.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){e.preventDefault();setZoom(z0*dist(e.touches)/d0)}},{passive:false});
+ m.addEventListener('touchend',e=>{if(e.touches.length<2)d0=0});}
+setZoom(zoom);
 $('aDraw').onclick=()=>{if(!myTurn())return;const g=clone(G);doDraw(g,me());commit(g)};
 $('aNew').onclick=()=>{if(T&&T.sel.size)moveCards([...T.sel],'new')};
 $('aSug').onclick=suggest;
