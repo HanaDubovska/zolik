@@ -578,9 +578,11 @@ function joinOnline(c){
 }
 function leave(){stopOnline();clearTimeout(botTimer);G=null;T=null;mode=null;try{history.replaceState(null,'',location.pathname+location.search)}catch{}showCont();render()}
 // ---------- offline ----------
+const FUNNY=['Pán Kôpka','Teta Žolíková','Strýko Eso','Kráľ Bez Kráľovnej','Babka Blafuj','Ujo Postupka','Madam Trojica','Dedo Ťahač','Pani Srdcová','Kapitán Kára','Gróf Pikový','Bohuš Balíček','Žofka Žolíková','Miško Miešač','Tetka Trefa','Jožko Jack','Lady Dáma','Baron Desiatka','Ferko Fígeľ','Šťastný Štefan'];
+const funnyNames=(n,taken=[])=>shuffle(FUNNY.filter(x=>!taken.some(t=>t.startsWith(x)))).slice(0,n);
 function startOffline(){
   stopOnline();mode='off';
-  const names=['Babka','Ocko','Mirka'];const n=+$('nbots').value;
+  const n=+$('nbots').value;const names=funnyNames(n);
   const g={v:1,status:'play',host:PID,set:settings(),players:[{id:PID,name:myName(),hand:[],opened:false,score:0,last:0}].concat(names.slice(0,n).map((x,i)=>({id:'bot'+i,name:x+' (PC)',bot:true,hand:[],opened:false,score:0,last:0}))),deck:[],table:[],turn:0,starter:0,round:1,pass:0,seq:0,log:[]};
   deal(g);commit(g);
 }
@@ -616,7 +618,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='bRenG'){const mi=me();if(mi<0)return;$('rnm2').value=pn(G.players[mi]);$('ren').classList.remove('hide');$('rnm2').focus()}
   else if(t.id==='bRen2')rename($('rnm2'));
   else if(t.id==='bRenX')$('ren').classList.add('hide');
-  else if(t.id==='bBot'){const g=clone(G);const k=g.players.filter(p=>p.bot).length;g.players.push({id:'bot'+k+Date.now(),name:['Robo','Kartár','Žolka'][k%3]+' (PC)',bot:true,hand:[],opened:false,score:0,last:0});commit(g)}
+  else if(t.id==='bBot'){const g=clone(G);const k=g.players.filter(p=>p.bot).length;g.players.push({id:'bot'+k+Date.now(),name:funnyNames(1,g.players.map(p=>p.name))[0]+' (PC)',bot:true,hand:[],opened:false,score:0,last:0});commit(g)}
   else if(t.id==='bStart'){const g=clone(G);deal(g);commit(g)}
   else if(t.dataset&&t.dataset.kick){const g=clone(G);const p=g.players.splice(+t.dataset.kick,1)[0];g.kicked=[...(g.kicked||[]),p.id];commit(g)}
 });
