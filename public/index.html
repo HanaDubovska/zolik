@@ -196,7 +196,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.17.6</div>
+<div id="ver">verzia 2026.12.17.7</div>
 
 <script>
 {
@@ -495,7 +495,7 @@ function render(){
   ensureT();trackNew();
   const mi=me(),P=G.players[mi];
   const lv=liveOk();
-  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty)':''} ${renBtn(p)}</span><span class="c">${inCall(p)?'<b class="call">v hovore</b> · ':''}${lv&&i===G.turn?LIVE.n:p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck">${G.status!=='lobby'?callHtml():''}<span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
+  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty)':''} ${renBtn(p)}</span><span class="c">${inCall(p)?'<b class="call">v hovore</b> · ':''}${lv&&i===G.turn?LIVE.n:p.hand.length} k</span></span>`).join('')+`<span class="deck">${G.status!=='lobby'?callHtml():''}<span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
   // table
   const tbl=T?T.table:lv?LIVE.table:G.table,old=T?oldIds():lv?new Set(G.table.flat()):null,sel=T?T.sel:new Set(),wip=!!(T||lv);
   if(T)pushLive();
