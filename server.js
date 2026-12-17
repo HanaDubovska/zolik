@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+const crypto = require('crypto');
 
 const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA_DIR || '/data';
@@ -73,6 +74,76 @@ function push(w) {
   w.res.write('data: ' + JSON.stringify(payload) + '\n\n');
 }
 
+// ---------- optional Google sign-in and win statistics ----------
+const GID = process.env.GOOGLE_CLIENT_ID || '', GSECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+const GOOGLE_ON = !!(GID && GSECRET && PUBLIC_URL);
+const TOKEN_URL = process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token'; // overridable only for tests
+const AUTH_URL = process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
+const SECURE = PUBLIC_URL.startsWith('https://');
+const ACC_FILE = path.join(DATA, 'ucty.json');
+const SESSION_AGE = 180 * 24 * 3600 * 1000;
+let acc = { users: {}, sessions: {}, pids: {}, done: {} }; // users by Google id; sessions by hashed token; pid -> user id
+try { const a = JSON.parse(fs.readFileSync(ACC_FILE, 'utf8')); for (const k of Object.keys(acc)) if (a[k] && typeof a[k] === 'object') acc[k] = a[k]; } catch {}
+let accDirty = false;
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of Object.entries(acc.sessions)) if (now - v.t > SESSION_AGE) { delete acc.sessions[k]; accDirty = true; }
+  for (const [k, t] of Object.entries(acc.done)) if (now - t > MAX_AGE) { delete acc.done[k]; accDirty = true; }
+  if (!accDirty) return; accDirty = false;
+  try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(ACC_FILE + '.tmp', JSON.stringify(acc), { mode: 0o600 }); fs.renameSync(ACC_FILE + '.tmp', ACC_FILE); }
+  catch (e) { console.error('save failed', e.message); }
+}, 5000).unref();
+const sha = x => crypto.createHash('sha256').update(x).digest('hex');
+const cookies = req => Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(x => x.length === 2).map(([k, v]) => [k, decodeURIComponent(v)]));
+const cookie = (name, val, maxAge) => `${name}=${encodeURIComponent(val)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${SECURE ? '; Secure' : ''}`;
+function userOf(req) {
+  const tok = cookies(req).zs; if (!tok || tok.length > 100) return null;
+  const s = acc.sessions[sha(tok)]; if (!s || Date.now() - s.t > SESSION_AGE) return null;
+  return acc.users[s.uid] ? s.uid : null;
+}
+const pubUser = u => ({ name: u.name, rounds: u.rounds | 0, wins: u.wins | 0, seconds: u.seconds | 0, points: u.points | 0 });
+function redirect(res, to, extra = {}) { res.writeHead(302, { ...SEC, Location: to, 'Cache-Control': 'no-store', ...extra }); res.end(); }
+// a round of an online table ended: winner 2 points, second place 1 point, others 0
+function recordRound(code, d) {
+  const pl = Array.isArray(d.players) ? d.players.filter(p => p && typeof p.id === 'string') : [];
+  if (acc.done[code + ':' + (d.round | 0)] || pl.length < 2) return;
+  acc.done[code + ':' + (d.round | 0)] = Date.now(); accDirty = true;
+  const last = pl.map(p => Number.isFinite(+p.last) ? +p.last : 9999);
+  const seen = new Set();
+  pl.forEach((p, i) => {
+    const uid = acc.pids[p.id]; if (!uid || !acc.users[uid] || seen.has(uid)) return; seen.add(uid);
+    const place = 1 + last.filter(x => x < last[i]).length, u = acc.users[uid];
+    u.rounds = (u.rounds | 0) + 1;
+    if (place === 1) { u.wins = (u.wins | 0) + 1; u.points = (u.points | 0) + 2; }
+    else if (place === 2) { u.seconds = (u.seconds | 0) + 1; u.points = (u.points | 0) + 1; }
+  });
+}
+async function authCallback(req, res, url) {
+  const st = cookies(req).zst, code = url.searchParams.get('code');
+  if (!GOOGLE_ON || !st || st !== url.searchParams.get('state') || !code) return redirect(res, PUBLIC_URL + '/#prihlasenie-zlyhalo', { 'Set-Cookie': cookie('zst', '', 0) });
+  try {
+    const r = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: GID, client_secret: GSECRET, redirect_uri: PUBLIC_URL + '/api/auth/callback', grant_type: 'authorization_code' }), signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    // the token comes straight from Google over TLS, so its claims can be read without a separate signature check
+    const c = JSON.parse(Buffer.from(String(j.id_token || '').split('.')[1] || '', 'base64url').toString('utf8'));
+    if (!r.ok || c.aud !== GID || !['accounts.google.com', 'https://accounts.google.com'].includes(c.iss) || !(c.exp * 1000 > Date.now()) || !c.sub) throw new Error('bad token');
+    const uid = sha('g:' + c.sub).slice(0, 24);
+    const name = String(c.given_name || c.name || 'Hráč').slice(0, 16) + (c.family_name ? ' ' + String(c.family_name)[0] + '.' : '');
+    acc.users[uid] = { ...(acc.users[uid] || {}), name };
+    const tok = crypto.randomBytes(32).toString('base64url');
+    acc.sessions[sha(tok)] = { uid, t: Date.now() }; accDirty = true;
+    redirect(res, PUBLIC_URL + '/', { 'Set-Cookie': [cookie('zs', tok, SESSION_AGE / 1000), cookie('zst', '', 0)] });
+  } catch (e) { console.error('google sign-in failed', e.message); redirect(res, PUBLIC_URL + '/#prihlasenie-zlyhalo', { 'Set-Cookie': cookie('zst', '', 0) }); }
+}
+function readJson(req, res, cb) {
+  if (!/^application\/json\b/i.test(req.headers['content-type'] || '') || !sameOrigin(req)) return send(res, 403, 'forbidden');
+  const chunks = []; let size = 0;
+  req.on('data', c => { size += c.length; if (size > MAX_BODY) { send(res, 413, 'too large'); req.destroy(); } else chunks.push(c); });
+  req.on('end', () => { if (res.writableEnded) return; let m; try { m = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(res, 400, 'bad json'); } cb(m); });
+}
+
 // ---------- static files ----------
 const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 const TYPES = { 'manifest.webmanifest': 'application/manifest+json', 'sw.js': 'text/javascript; charset=utf-8', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'apple-touch-icon.png': 'image/png', 'favicon.png': 'image/png' };
@@ -97,6 +168,34 @@ const server = http.createServer((req, res) => {
   const ip = ipOf(req);
   if (req.method === 'GET' && p === '/api/ping') return send(res, 200, 'ok');
   if (p.startsWith('/api/') && !allow('api:' + ip, 30, 120)) return send(res, 429, 'slow down');
+  if (req.method === 'GET' && p === '/api/me') {
+    const uid = userOf(req);
+    return send(res, 200, JSON.stringify({ google: GOOGLE_ON, user: uid ? pubUser(acc.users[uid]) : null }), 'application/json');
+  }
+  if (req.method === 'GET' && p === '/api/stats') {
+    const list = Object.values(acc.users).filter(u => (u.rounds | 0) > 0).map(pubUser)
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || a.rounds - b.rounds).slice(0, 30);
+    return send(res, 200, JSON.stringify(list), 'application/json');
+  }
+  if (req.method === 'GET' && p === '/api/auth/google') {
+    if (!GOOGLE_ON) return send(res, 404, 'sign-in is not set up');
+    const state = crypto.randomBytes(16).toString('base64url');
+    const q = new URLSearchParams({ client_id: GID, redirect_uri: PUBLIC_URL + '/api/auth/callback', response_type: 'code', scope: 'openid profile', state, prompt: 'select_account' });
+    return redirect(res, AUTH_URL + '?' + q, { 'Set-Cookie': cookie('zst', state, 600) });
+  }
+  if (req.method === 'GET' && p === '/api/auth/callback') { authCallback(req, res, url); return; }
+  if (req.method === 'POST' && p === '/api/logout') return readJson(req, res, m => {
+    const uid = userOf(req), pid = m && String(m.pid || '');
+    if (uid && acc.pids[pid] === uid) delete acc.pids[pid];
+    const tok = cookies(req).zs; if (tok) { delete acc.sessions[sha(tok)]; accDirty = true; }
+    res.setHeader('Set-Cookie', cookie('zs', '', 0)); send(res, 200, 'ok');
+  });
+  if (req.method === 'POST' && p === '/api/bind') return readJson(req, res, m => {
+    // ties this browser's player id to the signed-in account, so its online results count
+    const uid = userOf(req); if (!uid || !m || !PID_RE.test(String(m.pid || ''))) return send(res, 403, 'forbidden');
+    if (acc.pids[m.pid] !== uid) { acc.pids[m.pid] = uid; accDirty = true; }
+    send(res, 200, 'ok');
+  });
   if (req.method === 'GET' && p === '/api/watch') {
     const doc = url.searchParams.get('doc'), col = url.searchParams.get('col');
     if (!(doc && PATH_RE.test(doc)) && !(col && COL_RE.test(col))) return send(res, 400, 'bad path');
@@ -125,6 +224,7 @@ const server = http.createServer((req, res) => {
       const n = JSON.stringify(msg.data).length, old = store.get(msg.path);
       if (!old && store.size >= MAX_DOCS) return send(res, 507, 'full');
       if (storeBytes - (old ? old.n : 0) + n > MAX_STORE_BYTES) return send(res, 507, 'full');
+      if (msg.path === table && msg.data.status === 'end' && old && old.data.status === 'play') recordRound(table.split('/')[1], msg.data);
       store.set(msg.path, { data: msg.data, t: Date.now(), n }); storeBytes += n - (old ? old.n : 0); dirty = true;
       if (msg.path !== table) { const tb = store.get(table); if (tb) tb.t = Date.now(); }
       for (const w of watchers) if (w.doc === msg.path || (w.col && msg.path.startsWith(w.col + '/'))) push(w);

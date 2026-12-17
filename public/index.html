@@ -24,6 +24,7 @@ button{font:inherit;font-weight:600;border:0;border-radius:10px;min-height:44px;
 button:hover:not(:disabled){background:#ffffff33}
 button.ok{background:#2fbf71;color:#fff;font-size:26px;min-width:64px;padding:0 14px;line-height:1}
 button.ok:hover:not(:disabled){background:#3fd884}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;font-weight:600;text-decoration:none;background:#fff;color:#1f1f1f}
 button.pri{background:var(--acc);color:#2a0d05}
 button.pri:hover:not(:disabled){background:#ff9478}
 button:disabled{opacity:.4;cursor:default}
@@ -153,13 +154,18 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
       <div class="row"><label>Súperi <select id="nbots"><option>1</option><option>2</option><option selected>3</option></select></label></div>
       <div class="row"><button class="pri" id="bOff">Hrať</button><button id="bCont" class="hide">Pokračovať v rozohranej hre</button></div>
     </div>
+    <div class="panel hide" id="accP">
+      <h2>Štatistika</h2>
+      <div id="accIn"></div>
+      <div id="board"></div>
+    </div>
   </div>
   <details class="rules">
     <summary>Pravidlá a ovládanie</summary>
     <ul>
       <li>Hrá sa s dvoma balíčkami (104 kariet) a voliteľne so 4 žolíkmi. Body: 2 až 10 podľa čísla, J, Q, K po 11, eso 12 (v postupke A‑2‑3 má eso 1), žolík na ruke na konci kola 15.</li>
       <li>Trojica: 3 alebo 4 karty rovnakej hodnoty, každá inej farby. Postupka: aspoň 3 po sebe idúce karty rovnakej farby (eso môže byť pred dvojkou alebo za kráľom).</li>
-      <li>Na ťahu buď ťaháš jednu kartu, alebo vykladáš. Prvé vyloženie musí mať aspoň 41 bodov a obsahovať postupku. Žolík pri vykladaní platí za kartu, ktorú nahrádza. Keď tvoje nové kôpky dosiahnu 41 bodov, môžeš v tom istom ťahu už aj dokladať ku kartám na stole.</li>
+      <li>Na ťahu buď ťaháš jednu kartu, alebo vykladáš. Prvé vyloženie musí mať aspoň 41 bodov a obsahovať postupku. Žolík pri vykladaní platí za kartu, ktorú nahrádza. Keď tvoje nové kôpky dosiahnu 41 bodov, môžeš v tom istom ťahu už aj dokladať a prerábať karty na stole.</li>
       <li>Po prvom vyložení môžeš od ďalšieho ťahu aj prerábať kombinácie na stole, ale vždy musíš priložiť aspoň jednu kartu z ruky a všetky kôpky musia byť platné. Žolíka zo stola môžeš vymeniť za pravú kartu, musíš ho však v tom istom ťahu vyložiť.</li>
       <li>Vyhráva, kto sa prvý zbaví všetkých kariet. Ostatným sa pripočítajú trestné body za karty na ruke. Ďalšie kolo začína víťaz.</li>
       <li>Ovládanie: ťukni na karty v ruke, aby si ich označil(a), potom ťukni na „Nová kôpka“ alebo na kôpku na stole. Keď označíš karty na viac trojíc či postupiek naraz, „Nová kôpka“ ich sama rozdelí na kôpky. Poradie kariet v ruke zmeníš potiahnutím karty na iné miesto. Karty môžeš aj ťahať myšou či prstom. Kartu zo stola označíš rovnako a presunieš ju inam, takto sa kôpky rozdeľujú a prerábajú. „Späť“ vráti posledný krok, „Hotovo“ potvrdí ťah.</li>
@@ -190,7 +196,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.17.3</div>
+<div id="ver">verzia 2026.12.17.4</div>
 
 <script>
 {
@@ -328,7 +334,7 @@ function moveCards(ids,dest){
     ids=ids.filter(id=>T.hand0.includes(id)&&!T.hand.includes(id));
     if(!ids.length){toast('Karty zo stola si do ruky brať nemôžeš.');return}
   }else if(!T.opened){
-    if(ids.some(id=>old.has(id))){toast('Kôpky na stole môžeš meniť až po svojom prvom vyložení.');return}
+    if(ids.some(id=>old.has(id))&&!openReady()){toast(`Kôpky na stole môžeš meniť, až keď tvoje nové kôpky majú spolu aspoň ${G.set.min} bodov a postupku.`);return}
     if(dest!=='new'&&T.table[dest]&&T.table[dest].some(id=>old.has(id))&&!openReady()){toast(`Ku kartám na stole môžeš dokladať, až keď tvoje nové kôpky majú spolu aspoň ${G.set.min} bodov a postupku.`);return}
   }
   snap();
@@ -516,7 +522,7 @@ function render(){
 function renderEnd(){
   const w=G.winner,canNext=mode==='off'||G.host===PID;
   const rows=G.players.map((p,i)=>`<tr><td>${esc(pn(p))}${i===w?' 🏆':''}</td><td><div class="mini">${sortHand(p.hand).map(id=>cardHtml(id)).join('')}</div></td><td>+${p.last}</td><td><b>${p.score}</b></td></tr>`).join('');
-  $('endIn').innerHTML=`<h2>${w>=0?esc(pn(G.players[w]))+' vyhráva kolo '+G.round+'!':'Kolo '+G.round+' skončilo'}</h2><table><tr><th>Hráč</th><th>Karty na ruke</th><th>Trest</th><th>Spolu</th></tr>${rows}</table><div class="small">Menej bodov je lepšie. Ďalšie kolo začína ${esc(pn(G.players[G.starter]))}.</div><div class="row">${canNext?'<button class="pri" id="bNext">Ďalšie kolo</button>':'<span class="small">Čaká sa, kým zakladateľ stola spustí ďalšie kolo.</span>'}<button id="bMenu">Do menu</button></div>`;
+  $('endIn').innerHTML=`<h2>${w>=0?esc(pn(G.players[w]))+' vyhráva kolo '+G.round+'!':'Kolo '+G.round+' skončilo'}</h2><table><tr><th>Hráč</th><th>Karty na ruke</th><th>Trest</th><th>Spolu</th></tr>${rows}</table>${ACC&&mode==='on'?'<div class="small">Do štatistiky: výhra 2 body, druhé miesto 1 bod.</div>':''}<div class="small">Menej bodov je lepšie. Ďalšie kolo začína ${esc(pn(G.players[G.starter]))}.</div><div class="row">${canNext?'<button class="pri" id="bNext">Ďalšie kolo</button>':'<span class="small">Čaká sa, kým zakladateľ stola spustí ďalšie kolo.</span>'}<button id="bMenu">Do menu</button></div>`;
 }
 function renderLobby(){
   const host=G.host===PID;
@@ -662,6 +668,23 @@ function cleanG(d){
     kicked:(Array.isArray(d.kicked)?d.kicked:[]).slice(0,50).map(x=>String(x).slice(0,40))};
 }
 const cleanLive=d=>d&&typeof d==='object'?{seq:int(d.seq,-1),turn:int(d.turn,-1),n:Math.max(0,int(d.n)),table:(Array.isArray(d.table)?d.table:[]).slice(0,60).map(cardsOk).filter(x=>x.length)}:null;
+// ---------- optional sign-in and statistics (own server only) ----------
+let ACC=null;
+async function loadAcc(){
+  if(!LOCAL)return;
+  try{
+    const me=await (await fetch('api/me',{cache:'no-store'})).json(),list=await (await fetch('api/stats',{cache:'no-store'})).json();
+    ACC=me.user||null;
+    if(!me.google&&!list.length){$('accP').classList.add('hide');return}
+    $('accP').classList.remove('hide');
+    $('accIn').innerHTML=ACC?`<p>Prihlásený účet: <b>${esc(ACC.name)}</b></p><p class="small">Body ${int(ACC.points)} · výhry ${int(ACC.wins)} · druhé miesta ${int(ACC.seconds)} · kolá ${int(ACC.rounds)}</p><div class="row"><button id="bLogout">Odhlásiť</button></div>`
+      :me.google?`<p class="small">Prihlásenie je nepovinné. Prihláseným hráčom sa v online hre počítajú body: výhra v kole 2 body, druhé miesto 1 bod.</p><div class="row"><a class="btn" href="api/auth/google">Prihlásiť sa cez Google</a></div>`:'';
+    $('board').innerHTML=list.length?`<table><tr><th>#</th><th>Hráč</th><th>Body</th><th>Výhry</th><th>2. m.</th><th>Kolá</th></tr>${list.map((u,i)=>`<tr><td>${i+1}.</td><td>${esc(u.name)}</td><td><b>${int(u.points)}</b></td><td>${int(u.wins)}</td><td>${int(u.seconds)}</td><td>${int(u.rounds)}</td></tr>`).join('')}</table>`:'<p class="small">Zatiaľ nikto nemá odohrané kolo.</p>';
+    if(ACC){if(!LS.get('zolik.name')&&!$('nm').value)$('nm').value=String(ACC.name).split(' ')[0];
+      fetch('api/bind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid:PID})}).catch(()=>{})}
+  }catch{}
+}
+async function logout(){try{await fetch('api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid:PID})})}catch{}ACC=null;loadAcc()}
 function stopOnline(){if(EV){const e=EV;EV=null;try{e.close()}catch{}}rghost.classList.add('hide');leaveCall();SN={};LIVE=null;liveKey='';unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
 function randCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let s='';const r=new Uint32Array(6);crypto.getRandomValues(r);for(const x of r)s+=A[x%A.length];return s}
 function myName(){const n=$('nm').value.trim()||'Hráč';LS.set('zolik.name',n);return n.slice(0,16)}
@@ -700,7 +723,7 @@ function joinOnline(c){
     if(ch)commit(g);
   },()=>{}));
 }
-function leave(){stopOnline();clearTimeout(botTimer);G=null;T=null;mode=null;try{history.replaceState(null,'',location.pathname+location.search)}catch{}showCont();render()}
+function leave(){stopOnline();loadAcc();clearTimeout(botTimer);G=null;T=null;mode=null;try{history.replaceState(null,'',location.pathname+location.search)}catch{}showCont();render()}
 // ---------- offline ----------
 const FUNNY=['Pán Kôpka','Teta Žolíková','Strýko Eso','Kráľ Bez Kráľovnej','Babka Blafuj','Ujo Postupka','Madam Trojica','Dedo Ťahač','Pani Srdcová','Kapitán Kára','Gróf Pikový','Bohuš Balíček','Žofka Žolíková','Miško Miešač','Tetka Trefa','Jožko Jack','Lady Dáma','Baron Desiatka','Ferko Fígeľ','Šťastný Štefan'];
 const funnyNames=(n,taken=[])=>shuffle(FUNNY.filter(x=>!taken.some(t=>t.startsWith(x)))).slice(0,n);
@@ -740,6 +763,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset&&t.dataset.rid)openRen(t.dataset.rid);
   else if(t.id==='bRen2')rename();
   else if(t.id==='bShare')share();
+  else if(t.id==='bLogout')logout();
   else if(t.id==='bCall')joinCall();
   else if(t.id==='bMute')toggleMute();
   else if(t.id==='bHang')leaveCall();
@@ -807,7 +831,7 @@ const boot=d=>{if(d&&d.G&&!G&&cleanG(d.G)){mode='off';G=cleanG(d.G);T=null}rende
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 (async()=>{
   try{DB=window.claude&&window.claude.use?await window.claude.use('db'):null}catch{DB=null}
-  if(!DB){DB=await localDb();LOCAL=!!DB;if(DB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+  if(!DB){DB=await localDb();LOCAL=!!DB;loadAcc();if(location.hash==='#prihlasenie-zlyhalo'){toast('Prihlásenie cez Google sa nepodarilo.');try{history.replaceState(null,'',location.pathname)}catch{}}if(DB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
   $('onNo').textContent=DB?'':'Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.';
   $('onNo').classList.toggle('hide',!!DB);$('onYes').classList.toggle('hide',!DB);
   const m=/^#stol-([A-Z]{6})$/.exec(location.hash);if(DB&&m&&!G){if(!LS.get('zolik.name'))askName=true;joinOnline(m[1])}
