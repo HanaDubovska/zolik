@@ -30,6 +30,8 @@ button:disabled{opacity:.4;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#00000033;color:var(--ink);padding:8px 12px}
 select option{color:#111}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:26px!important;height:26px!important;min-height:0!important;padding:0;margin:0;flex:none;border:2px solid #fff;border-radius:7px;background:#ffffff1a;cursor:pointer;display:inline-grid;place-items:center}
+input[type=checkbox]:checked{background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a0d05' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/18px no-repeat;border-color:var(--acc)}
 h1{font-size:clamp(36px,6vw,52px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.01em}
 h2{font-size:20px;margin:0 0 10px}
 .hide{display:none!important}
@@ -103,6 +105,7 @@ button.hang{background:#d7354a;color:#fff}
 #hand .card.hl{transform:translateY(-6px)}
 .card.fresh{box-shadow:0 0 0 2px #ffe08a,0 3px 8px #0004}
 .ghost{position:fixed;pointer-events:none;z-index:50;display:flex;opacity:.92}
+.rghost{transition:left .08s linear,top .08s linear;opacity:.85}
 .ghost .card+.card{margin-left:calc(var(--cw)*-.55)}
 #ver{position:fixed;right:8px;bottom:2px;font-size:13px;color:var(--muted);opacity:.6;pointer-events:none;z-index:5}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1b1b1f;color:#fff;padding:10px 16px;border-radius:10px;z-index:60;max-width:min(92vw,520px);box-shadow:0 6px 20px #0008;font-size:15px}
@@ -124,17 +127,11 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
   <div class="hero">
     <div>
       <h1>Žolík</h1>
-      <p class="lead">Skladaný žolík pre 2 až 4 hráčov. Označ naraz všetky karty, ktoré chceš vyložiť, a polož ich jedným ťuknutím. Ruka sa triedi sama a hra ti vie navrhnúť kombinácie.</p>
+      <p class="lead">Skladaný žolík pre 2 až 4 hráčov. Označ naraz všetky karty, ktoré chceš vyložiť, a polož ich jedným ťuknutím. Ruka sa triedi sama a kartu presunieš jednoducho potiahnutím.</p>
     </div>
     <div class="fan" id="fan"></div>
   </div>
   <div class="panels">
-    <div class="panel">
-      <h2>Hra proti počítaču</h2>
-      <div class="row"><label>Tvoje meno <input id="nm" maxlength="16" placeholder="Hanka"></label></div>
-      <div class="row"><label>Súperi <select id="nbots"><option>1</option><option>2</option><option selected>3</option></select></label></div>
-      <div class="row"><button class="pri" id="bOff">Hrať</button><button id="bCont" class="hide">Pokračovať v rozohranej hre</button></div>
-    </div>
     <div class="panel">
       <h2>Online stôl s rodinou</h2>
       <div id="onNo" class="small">Online stôl sa práve pripája…</div>
@@ -146,9 +143,15 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
     </div>
     <div class="panel">
       <h2>Nastavenia</h2>
+      <div class="row"><label>Tvoje meno <input id="nm" maxlength="16" placeholder="Hanka"></label></div>
       <div class="row"><label><input type="checkbox" id="sJok" style="min-height:auto;width:20px;height:20px"> Hrať so žolíkmi</label></div>
       <div class="row"><label>Kariet na začiatok <input id="sHand" type="number" min="5" max="20" value="14" style="width:5em"></label></div>
       <div class="row"><label>Prvé vyloženie aspoň <input id="sMin" type="number" min="0" max="100" value="41" style="width:5em"> bodov</label></div>
+    </div>
+    <div class="panel">
+      <h2>Hra proti počítaču</h2>
+      <div class="row"><label>Súperi <select id="nbots"><option>1</option><option>2</option><option selected>3</option></select></label></div>
+      <div class="row"><button class="pri" id="bOff">Hrať</button><button id="bCont" class="hide">Pokračovať v rozohranej hre</button></div>
     </div>
   </div>
   <details class="rules">
@@ -187,7 +190,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.17</div>
+<div id="ver">verzia 2026.12.17.2</div>
 
 <script>
 {
@@ -615,7 +618,35 @@ function leaveCall(){
 function toggleMute(){if(!VC)return;VC.muted=!VC.muted;if(VC.stream)VC.stream.getAudioTracks().forEach(t=>t.enabled=!VC.muted);render()}
 const callHtml=()=>!(LOCAL&&mode==='on')?'':!VC?'<button id="bCall" class="ico join" title="Pripojiť hovor" aria-label="Pripojiť hovor"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></button>':`<button id="bMute" class="ico ${VC.muted?'off':'mic'}" title="${VC.muted?'Zapnúť mikrofón':'Vypnúť mikrofón'}" aria-label="${VC.muted?'Zapnúť mikrofón':'Vypnúť mikrofón'}">${VC.muted?'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none"><path d="M3 3l18 18M9 9v1a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7M19 10a7 7 0 0 1-1.2 3.9M5 10a7 7 0 0 0 11.3 5.5M12 17v4M8 21h8"/></svg>':'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>'}</button><button id="bHang" class="ico hang" title="Ukončiť hovor" aria-label="Ukončiť hovor"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none"><path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 4.2 2 2 0 0 1 5.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L9 9.8M22 2L2 22"/></svg></button>`;
 const inCall=p=>VC&&VC.inCall.includes(p.id);
-function stopOnline(){leaveCall();SN={};LIVE=null;liveKey='';unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
+// ---------- live drag: others see the current player's cards moving (own server only) ----------
+let EV=null,evLast=0;const rghost=document.createElement('div');rghost.className='ghost rghost hide';document.body.appendChild(rghost);let rgTimer=null;
+const wsBase=()=>(location.protocol==='https:'?'wss://':'ws://')+location.host+location.pathname.replace(/[^/]*$/,'');
+function openEv(){
+  if(!LOCAL||!code||EV)return;const c=code;
+  const ws=new WebSocket(wsBase()+'api/voice?ev=1&room='+c+'&pid='+encodeURIComponent(PID));EV=ws;
+  ws.onmessage=e=>{if(typeof e.data!=='string')return;let m;try{m=JSON.parse(e.data)}catch{return}onRemoteDrag(m)};
+  ws.onclose=()=>{if(EV===ws){EV=null;setTimeout(()=>{if(code===c&&mode==='on')openEv()},2000)}};
+}
+function sendEv(m){if(EV&&EV.readyState===1){m.pid=PID;EV.send(JSON.stringify(m))}}
+function dragPos(x,y){
+  const w=where(x,y),tb=$('table');
+  if(w&&/^\d+$/.test(w.dataset.drop||'')&&tb.contains(w)){const r=w.getBoundingClientRect();return {tg:w.dataset.drop,fx:(x-r.left)/r.width,fy:(y-r.top)/r.height}}
+  const r=tb.getBoundingClientRect();return {tg:null,fx:Math.max(0,Math.min(1,(x-r.left)/r.width)),fy:Math.max(0,Math.min(1.02,(y-r.top)/Math.max(r.height,1)))};
+}
+function onRemoteDrag(m){
+  if(!G||T||G.status!=='play'||!m||m.pid!==G.players[G.turn].id)return;
+  if(m.t==='drop'){rghost.classList.add('hide');return}
+  if(m.t!=='drag'||!Array.isArray(m.ids))return;
+  const ids=m.ids.filter(x=>Number.isInteger(x)&&x>=0&&x<108).slice(0,20);if(!ids.length)return;
+  const el=(m.tg!=null&&/^\d+$/.test(String(m.tg))&&document.querySelector('#table [data-drop="'+m.tg+'"]'))||$('table');
+  const r=el.getBoundingClientRect(),mid=document.querySelector('.mid').getBoundingClientRect();
+  const x=r.left+(+m.fx||0)*r.width,y=Math.min(r.top+(+m.fy||0)*Math.max(r.height,1),mid.bottom-20);
+  const key=ids.join();if(rghost.dataset.k!==key){rghost.innerHTML=ids.map(id=>cardHtml(id)).join('');rghost.dataset.k=key}
+  rghost.style.setProperty('--cw',getComputedStyle($('table')).getPropertyValue('--cw')||'');
+  rghost.style.left=(x-20)+'px';rghost.style.top=(y-30)+'px';rghost.classList.remove('hide');
+  clearTimeout(rgTimer);rgTimer=setTimeout(()=>rghost.classList.add('hide'),2000);
+}
+function stopOnline(){if(EV){const e=EV;EV=null;try{e.close()}catch{}}rghost.classList.add('hide');leaveCall();SN={};LIVE=null;liveKey='';unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
 function randCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let s='';const r=new Uint32Array(4);crypto.getRandomValues(r);for(const x of r)s+=A[x%A.length];return s}
 function myName(){const n=$('nm').value.trim()||'Hráč';LS.set('zolik.name',n);return n.slice(0,16)}
 async function createOnline(){
@@ -626,7 +657,7 @@ async function createOnline(){
 }
 function joinOnline(c){
   c=String(c||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(c.length!==4||!DB){toast('Zadaj štvorpísmenový kód stola.');return}
-  stopOnline();code=c;mode='on';G=null;T=null;
+  stopOnline();code=c;mode='on';G=null;T=null;openEv();
   try{history.replaceState(null,'','#stol-'+c)}catch{}
   let first=true;const tm=setTimeout(()=>{if(first)toast('Stôl sa zatiaľ nedá načítať, skúšam ďalej…')},10000);
   unsubs.push(DB.doc('stoly/'+c).onSnapshot(s=>{
@@ -716,10 +747,11 @@ document.addEventListener('pointermove',e=>{
     ghost.innerHTML=drag.ids.map(id=>cardHtml(id)).join('');ghost.classList.remove('hide');
   }
   if(drag.moved){ghost.style.left=(e.clientX-20)+'px';ghost.style.top=(e.clientY-30)+'px';
+    if(T&&mode==='on'&&Date.now()-evLast>50){evLast=Date.now();sendEv({t:'drag',ids:drag.ids,...dragPos(e.clientX,e.clientY)})}
     document.querySelectorAll('.drop-hi').forEach(x=>x.classList.remove('drop-hi'));const w=where(e.clientX,e.clientY);if(w)w.classList.add('drop-hi')}
 });
 document.addEventListener('pointerup',e=>{
-  if(!drag)return;const d=drag;drag=null;ghost.classList.add('hide');
+  if(!drag)return;const d=drag;drag=null;ghost.classList.add('hide');if(d.moved&&T&&mode==='on')sendEv({t:'drop'});
   document.querySelectorAll('.drop-hi').forEach(x=>x.classList.remove('drop-hi'));
   if(d.moved){const w=where(e.clientX,e.clientY);if(w){const v=w.dataset.drop;
       if(v==='hand'){

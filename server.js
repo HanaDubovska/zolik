@@ -87,6 +87,7 @@ server.on('upgrade', (req, sock, head) => {
   const url = new URL(req.url, 'http://x');
   const code = url.searchParams.get('room') || '', pid = url.searchParams.get('pid') || '';
   if (!/\/api\/voice$/.test(url.pathname) || !/^[A-Z]{4}$/.test(code) || !/^[A-Za-z0-9_-]{1,40}$/.test(pid)) return sock.destroy();
+  if (url.searchParams.get('ev') === '1') return wss.handleUpgrade(req, sock, head, ws => joinEvents(ws, code));
   wss.handleUpgrade(req, sock, head, ws => {
     let room = rooms.get(code);
     if (!room) rooms.set(code, room = new Map());
@@ -108,6 +109,21 @@ server.on('upgrade', (req, sock, head) => {
     });
   });
 });
+// live events (e.g. a card being dragged) relayed as small text messages to the other players of the table
+const evRooms = new Map(); // code -> Set(ws)
+function joinEvents(ws, code) {
+  let room = evRooms.get(code);
+  if (!room) evRooms.set(code, room = new Set());
+  if (room.size >= 16) return ws.close(1013, 'full');
+  room.add(ws);
+  ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('message', (data, isBinary) => {
+    if (isBinary || data.length > 2000) return;
+    const msg = data.toString();
+    for (const o of room) if (o !== ws && o.readyState === 1 && o.bufferedAmount < 64 * 1024) o.send(msg);
+  });
+  ws.on('close', () => { room.delete(ws); if (!room.size) evRooms.delete(code); });
+}
 setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; ws.ping(); } }, 25000).unref();
 
 server.listen(PORT, () => console.log('Žolík beží na porte ' + PORT));
