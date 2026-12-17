@@ -454,21 +454,19 @@ function reorder(ids,before,after){
   order.splice(i,0,...ids);
 }
 // highlight of new cards
-// highlight: new table cards stay marked until the next move; a drawn card until my next move
-let seen={},hlT=new Set(),hlH=new Set();
+// highlight: newly laid table cards and a newly drawn card glow for 5 seconds
+let seen={},hlU=new Map(),hlTimer=null;
 function trackNew(){
   const mi=me();const tb=new Set(G.table.flat()),hd=new Set(mi>=0?G.players[mi].hand:[]);
   if(seen.seq!==G.seq){
-    if(seen.seq!=null&&seen.round===G.round){
-      hlT=new Set([...tb].filter(id=>!seen.tb.has(id)));
-      if(seen.status==='lobby')hlT=new Set();
-      const nh=[...hd].filter(id=>!seen.hd.has(id)&&!seen.tb.has(id));
-      if(!seen.hd.size)hlH=new Set();else if(seen.turn===mi||nh.length)hlH=new Set(nh);
-    }else{hlT=new Set();hlH=new Set()}
+    if(seen.seq!=null&&seen.round===G.round&&seen.status!=='lobby'&&G.status==='play'){
+      const nt=[...tb].filter(id=>!seen.tb.has(id)),nh=seen.hd.size?[...hd].filter(id=>!seen.hd.has(id)&&!seen.tb.has(id)):[];
+      if(nt.length||nh.length){const u=Date.now()+5000;for(const id of [...nt,...nh])hlU.set(id,u);setTimeout(()=>{if(G)render()},5050)}
+    }else hlU.clear();
     seen={seq:G.seq,round:G.round,turn:G.turn,status:G.status,tb,hd};
   }
 }
-const isHl=id=>hlT.has(id)||hlH.has(id);
+const isHl=id=>(hlU.get(id)||0)>Date.now();
 function render(){
   if(!G){$('menu').classList.remove('hide');$('game').classList.add('hide');$('lobby').classList.add('hide');$('endo').classList.add('hide');return}
   $('menu').classList.add('hide');$('game').classList.remove('hide');
