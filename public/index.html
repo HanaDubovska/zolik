@@ -493,11 +493,19 @@ function renderEnd(){
   $('endIn').innerHTML=`<h2>${w>=0?esc(G.players[w].name)+' vyhráva kolo '+G.round+'!':'Kolo '+G.round+' skončilo'}</h2><table><tr><th>Hráč</th><th>Karty na ruke</th><th>Trest</th><th>Spolu</th></tr>${rows}</table><div class="small">Menej bodov je lepšie. Ďalšie kolo začína ${esc(G.players[G.starter].name)}.</div><div class="row">${canNext?'<button class="pri" id="bNext">Ďalšie kolo</button>':'<span class="small">Čaká sa, kým zakladateľ stola spustí ďalšie kolo.</span>'}<button id="bMenu">Do menu</button></div>`;
 }
 function renderLobby(){
-  const host=G.host===PID;
+  const host=G.host===PID,ae=document.activeElement,keep=ae&&ae.id==='rnm'?{v:ae.value,s:ae.selectionStart}:null;
   $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div><p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>
-  <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td>${esc(p.name)}${p.id===PID?' (ty)':''}${p.bot?' (počítač)':''}</td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
+  <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td>${p.id===PID?`<span class="row" style="margin:0"><input id="rnm" maxlength="16" value="${esc(p.name)}" aria-label="Tvoje meno" style="width:10em"><button id="bRen">Zmeniť meno</button></span>`:esc(p.name)+(p.bot?' (počítač)':'')}</td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
   <div class="small">Žolíky: ${G.set.jokers?'áno':'nie'} · ${G.set.hand} kariet · otvorenie ${G.set.min} b</div>
   <div class="row">${host?`<button id="bBot" ${G.players.length>=4?'disabled':''}>Pridať počítač</button><button class="pri" id="bStart" ${G.players.length<2?'disabled':''}>Začať hru</button>`:'<span class="small">Čaká sa, kým zakladateľ spustí hru.</span>'}<button id="bLeave">Odísť</button></div>`;
+  if(keep){const i=$('rnm');i.value=keep.v;i.focus();try{i.setSelectionRange(keep.s,keep.s)}catch{}}
+}
+function rename(){
+  const i=$('rnm');if(!i||!G||G.status!=='lobby')return;const n=i.value.trim().slice(0,16);if(!n)return;
+  $('nm').value=n;LS.set('zolik.name',n);
+  if(G.host===PID){const g=clone(G);const p=g.players.find(x=>x.id===PID);if(p&&p.name!==n){p.name=n;commit(g)}}
+  else DB.doc('stoly/'+code+'/seats/'+PID).set({name:n,t:Date.now()}).then(()=>toast('Meno zmenené.')).catch(()=>toast('Meno sa nepodarilo zmeniť.'));
+  i.blur();
 }
 // ---------- online ----------
 // own-server store (Docker): same small API as the claude.ai db, over fetch + server-sent events
@@ -541,7 +549,9 @@ function joinOnline(c){
   unsubs.push(DB.collection('stoly/'+c+'/seats').onSnapshot(q=>{
     if(!G||G.host!==PID||G.status!=='lobby')return;
     const g=clone(G);let ch=false;
-    for(const d of q.docs){const v=d.data()||{};if(g.players.length<4&&!g.players.some(p=>p.id===d.id)&&!(g.kicked||[]).includes(d.id)){g.players.push({id:d.id,name:String(v.name||'Hráč').slice(0,16),hand:[],opened:false,score:0,last:0});ch=true}}
+    for(const d of q.docs){const v=d.data()||{};const ex=g.players.find(p=>p.id===d.id);
+      if(ex){const nm=String(v.name||'Hráč').slice(0,16);if(ex.name!==nm){ex.name=nm;ch=true}continue}
+      if(g.players.length<4&&!g.players.some(p=>p.id===d.id)&&!(g.kicked||[]).includes(d.id)){g.players.push({id:d.id,name:String(v.name||'Hráč').slice(0,16),hand:[],opened:false,score:0,last:0});ch=true}}
     if(ch)commit(g);
   },()=>{}));
 }
@@ -559,6 +569,7 @@ $('bOff').onclick=startOffline;
 $('bCont').onclick=()=>{const g=LS.get('zolik.off');if(!g)return;stopOnline();mode='off';G=g;T=null;render()};
 $('bCreate').onclick=createOnline;
 $('bJoin').onclick=()=>joinOnline($('jcode').value);
+document.addEventListener('keydown',e=>{if(e.target.id==='rnm'&&e.key==='Enter')rename()});
 $('jcode').onkeydown=e=>{if(e.key==='Enter')joinOnline($('jcode').value)};
 document.addEventListener('click',e=>{if(e.target.id==='bQuit')leave()});
 $('aDone').onclick=doDone;
@@ -573,6 +584,7 @@ document.addEventListener('click',e=>{
   if(t.id==='bNext'){const g=clone(G);g.round++;deal(g);commit(g)}
   else if(t.id==='bMenu')leave();
   else if(t.id==='bLeave')leave();
+  else if(t.id==='bRen')rename();
   else if(t.id==='bBot'){const g=clone(G);const k=g.players.filter(p=>p.bot).length;g.players.push({id:'bot'+k+Date.now(),name:['Robo','Kartár','Žolka'][k%3]+' (PC)',bot:true,hand:[],opened:false,score:0,last:0});commit(g)}
   else if(t.id==='bStart'){const g=clone(G);deal(g);commit(g)}
   else if(t.dataset&&t.dataset.kick){const g=clone(G);const p=g.players.splice(+t.dataset.kick,1)[0];g.kicked=[...(g.kicked||[]),p.id];commit(g)}
