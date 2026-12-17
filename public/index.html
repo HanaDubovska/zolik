@@ -22,6 +22,8 @@ html,body{height:100%}
 body{margin:0;background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt2) 70%,var(--deep));color:var(--ink);font:16px/1.45 Lexend,system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;font-weight:600;border:0;border-radius:10px;min-height:44px;padding:8px 16px;cursor:pointer;background:#ffffff1f;color:var(--ink)}
 button:hover:not(:disabled){background:#ffffff33}
+button.ok{background:#2fbf71;color:#fff;font-size:26px;min-width:64px;padding:0 14px;line-height:1}
+button.ok:hover:not(:disabled){background:#3fd884}
 button.pri{background:var(--acc);color:#2a0d05}
 button.pri:hover:not(:disabled){background:#ff9478}
 button:disabled{opacity:.4;cursor:default}
@@ -166,13 +168,11 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
     <div class="status" id="status"></div>
     <div id="hand" data-drop="hand"></div>
     <div class="acts">
-      <button class="pri" id="aDone">Hotovo</button>
+      <button class="ok" id="aDone" title="Hotovo" aria-label="Hotovo">✓</button>
       <button id="aDraw">Ťahať kartu</button>
       <button id="aNew">Nová kôpka</button>
-      <button id="aSug">Navrhnúť</button>
       <span class="sp"></span>
       <button id="aSortS">Triediť podľa farby</button>
-      <button id="aSortR">Podľa hodnoty</button>
       <button id="aUndo">Späť</button>
       <button id="aReset">Zrušiť zmeny</button>
     </div>
@@ -276,7 +276,7 @@ function findMelds(hand){
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const PID=LS.get('zolik.pid')||('p'+Math.random().toString(36).slice(2,10));LS.set('zolik.pid',PID);
 const $=id=>document.getElementById(id);
-let G=null,mode=null,T=null,sortMode=LS.get('zolik.sort')||'suit',DB=null,unsubs=[],botTimer=null,code=null;
+let G=null,mode=null,T=null,sortMode='suit',DB=null,unsubs=[],botTimer=null,code=null;
 const clone=o=>JSON.parse(JSON.stringify(o));
 let SN={};const pn=p=>(mode==='on'&&SN[p.id])||p.name;
 const me=()=>G?(mode==='off'?0:G.players.findIndex(p=>p.id===PID)):-1;
@@ -497,7 +497,7 @@ function render(){
   $('status').innerHTML=st;
   const my=!!T,changed=T&&T.hist.length>0,played=T&&T.hand0.some(id=>!T.hand.includes(id));
   $('aDone').disabled=!played;$('aDraw').disabled=!my||played;$('aDraw').textContent=G.deck.length?'Ťahať kartu':'Pasovať';
-  $('aNew').disabled=!my||!sel.size;$('aSug').disabled=!my;
+  $('aNew').disabled=!my||!sel.size;
   $('aUndo').disabled=!changed;$('aReset').disabled=!changed;
   // overlays
   $('lobby').classList.toggle('hide',G.status!=='lobby');if(G.status==='lobby')renderLobby();
@@ -614,8 +614,7 @@ document.querySelector('.mid').addEventListener('wheel',e=>{if(!e.ctrlKey)return
 setZoom(zoom);
 $('aDraw').onclick=()=>{if(!myTurn())return;const g=clone(G);doDraw(g,me());commit(g)};
 $('aNew').onclick=()=>{if(T&&T.sel.size)moveCards([...T.sel],'new')};
-$('aSug').onclick=suggest;
-$('aSortS').onclick=()=>applySort('suit');$('aSortR').onclick=()=>applySort('rank');
+$('aSortS').onclick=()=>applySort('suit');
 $('aUndo').onclick=()=>{if(!T||!T.hist.length)return;const h=T.hist.pop();T.hand=h.hand;T.table=h.table;T.sel.clear();render()};
 $('aReset').onclick=()=>{if(!T)return;T=null;render()};
 document.addEventListener('click',e=>{
