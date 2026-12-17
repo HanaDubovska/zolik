@@ -458,7 +458,7 @@ function render(){
   $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty) <button class="ren" id="bRenG" title="Zmeniť meno" aria-label="Zmeniť meno">✎</button>':''}</span><span class="c">${p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
   // table
   const tbl=T?T.table:G.table,old=T?oldIds():null,sel=T?T.sel:new Set();
-  $('table').innerHTML=tbl.map((g,k)=>{const a=analyze(g);const ord=a.ok?a.order:g.map(id=>({id}));
+  $('table').innerHTML=tbl.map((g,k)=>{const a=analyze(g);const ord=(a.ok?a.order:g.map(id=>({id}))).slice().reverse();
     const isNew=T&&g.some(id=>!old.has(id));
     return `<div class="grp ${a.ok?'':'bad'} ${isNew?'new':''}" data-drop="${k}">${ord.map(o=>cardHtml(o.id,{as:o.as,sel:sel.has(o.id),fresh:T&&!old.has(o.id),hl:isHl(o.id)})).join('')}</div>`}).join('')
     +(T?`<div class="newz" data-drop="new">+ nová kôpka</div>`:'')
@@ -466,7 +466,7 @@ function render(){
   // hand
   const hand=handView(T?T.hand:(P?P.hand:[]));
   const hc0=$('hand').querySelector('.card'),hw=$('hand').clientWidth||800,cw=hc0?hc0.offsetWidth:Math.min(64,Math.max(42,innerWidth*.054));
-  const n=hand.length,ov=n>1?Math.min(4,(hw-8-n*cw)/(n-1)):4;
+  const n=hand.length,ov=n>1?Math.min(-cw*.25,(hw-8-n*cw)/(n-1)):4;
   $('hand').style.setProperty('--ov',Math.max(ov,-cw*.6)+'px');
   $('hand').innerHTML=hand.map(id=>cardHtml(id,{sel:sel.has(id),hl:isHl(id)})).join('');
   // status
