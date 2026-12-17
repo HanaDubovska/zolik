@@ -54,6 +54,8 @@ h2{font-size:20px;margin:0 0 10px}
 .pl{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;background:#ffffff14;font-size:14px}
 .pl.on{background:var(--acc);color:#2a0d05}
 .pl .n{font-weight:600}
+.call{font-weight:600;color:#7be0a8}.pl.on .call{color:#0b5a32}
+button.mic{background:#2fbf71;color:#fff}
 .ren{min-height:28px;padding:0 8px;margin-left:2px;background:#0000002a;color:inherit;border-radius:8px}
 .pl .c{font-size:12px;opacity:.85}
 .info{font-size:13px;color:var(--muted)}
@@ -469,7 +471,7 @@ function render(){
   ensureT();trackNew();
   const mi=me(),P=G.players[mi];
   const lv=liveOk();
-  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty)':''} ${renBtn(p)}</span><span class="c">${lv&&i===G.turn?LIVE.n:p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
+  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty)':''} ${renBtn(p)}</span><span class="c">${inCall(p)?'<b class="call">v hovore</b> · ':''}${lv&&i===G.turn?LIVE.n:p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck">${G.status!=='lobby'?callHtml():''}<span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
   // table
   const tbl=T?T.table:lv?LIVE.table:G.table,old=T?oldIds():lv?new Set(G.table.flat()):null,sel=T?T.sel:new Set(),wip=!!(T||lv);
   if(T)pushLive();
@@ -515,8 +517,8 @@ function renderLobby(){
   const host=G.host===PID;
   if(askName&&G.players.some(p=>p.id===PID)){askName=false;setTimeout(()=>openRen(PID),50)}
   $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div>${LOCAL?`<div class="row"><button class="pri" id="bShare">Poslať odkaz</button><span class="small" id="shareMsg"></span></div><p class="small">Kto otvorí odkaz, rovno si prisadne k stolu. Alebo pošli kód, ostatní ho zadajú cez „Online stôl“ → „Pripojiť sa“.</p>`:`<p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>`}
-  <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap">${esc(pn(p))}${p.id===PID?' (ty)':''}${p.bot?' (počítač)':''} ${renBtn(p)}</span></td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
-  <div class="small">Žolíky: ${G.set.jokers?'áno':'nie'} · ${G.set.hand} kariet · otvorenie ${G.set.min} b</div>
+  <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap">${esc(pn(p))}${p.id===PID?' (ty)':''}${p.bot?' (počítač)':''}${inCall(p)?' <b class="call">v hovore</b>':''} ${renBtn(p)}</span></td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
+  ${LOCAL?`<div class="row">${callHtml()}<span class="small">Hovor beží počas celej hry. Odporúčame slúchadlá, aby nebolo počuť ozvenu.</span></div>`:''}<div class="small">Žolíky: ${G.set.jokers?'áno':'nie'} · ${G.set.hand} kariet · otvorenie ${G.set.min} b</div>
   <div class="row">${host?`<button id="bBot" ${G.players.length>=4?'disabled':''}>Pridať počítač</button><button class="pri" id="bStart" ${G.players.length<2?'disabled':''}>Začať hru</button>`:'<span class="small">Čaká sa, kým zakladateľ spustí hru.</span>'}<button id="bLeave">Odísť</button></div>`;
 }
 let renId=null,LOCAL=false,askName=false;
@@ -564,7 +566,54 @@ function pushLive(){
     liveBusy=false;
   },250);
 }
-function stopOnline(){SN={};LIVE=null;liveKey='';unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
+// ---------- voice call (own server only): mic -> 16 kHz mu-law -> WebSocket -> server -> other players ----------
+let VC=null;
+const WORKLET=`class Cap extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.a=0;this.s=0;this.c=0;this.b=new Float32Array(960);this.n=0}
+process(i){const ch=i[0]&&i[0][0];if(!ch)return true;for(let k=0;k<ch.length;k++){this.s+=ch[k];this.c++;this.a+=1;if(this.a>=this.r){this.a-=this.r;this.b[this.n++]=this.s/this.c;this.s=0;this.c=0;if(this.n===960){this.port.postMessage(this.b.slice(0));this.n=0}}}return true}}
+registerProcessor('cap',Cap);`;
+const MU_DEC=new Float32Array(256);
+for(let i=0;i<256;i++){const u=~i&255,sg=u&128,e=(u>>4)&7,m=u&15;let x=((m<<3)+132)<<e;x-=132;MU_DEC[i]=(sg?-x:x)/32768}
+function muEnc(f){const o=new Uint8Array(f.length);for(let i=0;i<f.length;i++){let x=Math.max(-1,Math.min(1,f[i]))*32767|0;const sg=x<0?128:0;if(sg)x=-x;x=Math.min(x,32635)+132;let e=7;for(let m=0x4000;!(x&m)&&e>0;m>>=1)e--;o[i]=~(sg|(e<<4)|((x>>(e+3))&15))&255}return o}
+async function joinCall(){
+  if(VC||!LOCAL||!code)return;
+  if(!navigator.mediaDevices||!window.AudioWorkletNode){toast('Tento prehliadač hovor nepodporuje.');return}
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  VC={ctx,muted:false,peers:new Map(),slots:new Map(),inCall:[],level:new Map()};render();
+  try{
+    await ctx.resume();
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+    if(!VC){stream.getTracks().forEach(t=>t.stop());return}
+    VC.stream=stream;
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:'text/javascript'})));
+    const node=new AudioWorkletNode(ctx,'cap'),mute=ctx.createGain();mute.gain.value=0;
+    ctx.createMediaStreamSource(stream).connect(node);node.connect(mute).connect(ctx.destination);
+    const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+location.pathname.replace(/[^/]*$/,'')+'api/voice?room='+code+'&pid='+encodeURIComponent(PID));
+    ws.binaryType='arraybuffer';VC.ws=ws;VC.node=node;
+    node.port.onmessage=e=>{if(VC&&!VC.muted&&ws.readyState===1&&ws.bufferedAmount<64000)ws.send(muEnc(e.data))};
+    ws.onmessage=e=>{
+      if(!VC)return;
+      if(typeof e.data==='string'){const m=JSON.parse(e.data);if(m.t==='peers'){VC.inCall=m.list.map(x=>String(x.pid));VC.slots=new Map(m.list.map(x=>[x.slot,String(x.pid)]));render()}return}
+      const u=new Uint8Array(e.data);if(u.length>1)playChunk(u[0],u.subarray(1));
+    };
+    ws.onclose=()=>{if(VC&&VC.ws===ws){toast('Hovor sa odpojil.');leaveCall()}};
+  }catch(e){toast('Mikrofón sa nepodarilo zapnúť. Povoľ prehliadaču prístup k mikrofónu.');leaveCall()}
+}
+function playChunk(slot,b){
+  const ctx=VC.ctx,buf=ctx.createBuffer(1,b.length,16000),d=buf.getChannelData(0);
+  for(let i=0;i<b.length;i++)d[i]=MU_DEC[b[i]];
+  let p=VC.peers.get(slot);if(!p){p={next:0};VC.peers.set(slot,p)}
+  const now=ctx.currentTime;if(p.next<now+0.03||p.next>now+0.6)p.next=now+0.12;
+  const src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);src.start(p.next);p.next+=buf.duration;
+}
+function leaveCall(){
+  if(!VC)return;const v=VC;VC=null;
+  try{v.ws&&v.ws.close()}catch{}try{v.stream&&v.stream.getTracks().forEach(t=>t.stop())}catch{}try{v.ctx.close()}catch{}
+  if(G)render();
+}
+function toggleMute(){if(!VC)return;VC.muted=!VC.muted;if(VC.stream)VC.stream.getAudioTracks().forEach(t=>t.enabled=!VC.muted);render()}
+const callHtml=()=>!(LOCAL&&mode==='on')?'':!VC?'<button id="bCall">Pripojiť hovor</button>':`<button id="bMute" class="${VC.muted?'':'mic'}">${VC.muted?'Mikrofón vypnutý':'Mikrofón zapnutý'}</button><button id="bHang">Ukončiť hovor</button>`;
+const inCall=p=>VC&&VC.inCall.includes(p.id);
+function stopOnline(){leaveCall();SN={};LIVE=null;liveKey='';unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
 function randCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let s='';const r=new Uint32Array(4);crypto.getRandomValues(r);for(const x of r)s+=A[x%A.length];return s}
 function myName(){const n=$('nm').value.trim()||'Hráč';LS.set('zolik.name',n);return n.slice(0,16)}
 async function createOnline(){
@@ -642,6 +691,9 @@ document.addEventListener('click',e=>{
   else if(t.dataset&&t.dataset.rid)openRen(t.dataset.rid);
   else if(t.id==='bRen2')rename();
   else if(t.id==='bShare')share();
+  else if(t.id==='bCall')joinCall();
+  else if(t.id==='bMute')toggleMute();
+  else if(t.id==='bHang')leaveCall();
   else if(t.id==='bRenX')$('ren').classList.add('hide');
   else if(t.id==='bBot'){const g=clone(G);const k=g.players.filter(p=>p.bot).length;g.players.push({id:'bot'+k+Date.now(),name:funnyNames(1,g.players.map(p=>p.name))[0]+' (PC)',bot:true,hand:[],opened:false,score:0,last:0});commit(g)}
   else if(t.id==='bStart'){const g=clone(G);deal(g);commit(g)}

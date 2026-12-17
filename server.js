@@ -3,6 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { WebSocketServer } = require('ws');
 
 const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA_DIR || '/data';
@@ -40,7 +41,7 @@ const send = (res, code, body, type = 'text/plain; charset=utf-8') => {
   res.end(body);
 };
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname.replace(/^.*\/api\//, '/api/');
   if (req.method === 'GET' && p === '/api/ping') return send(res, 200, 'ok');
@@ -75,4 +76,38 @@ http.createServer((req, res) => {
   }
   if (req.method === 'GET' && (p === '/' || p.endsWith('/index.html') || !p.startsWith('/api/'))) return send(res, 200, page, 'text/html; charset=utf-8'); // no-store so updates show at once
   send(res, 404, 'not found');
-}).listen(PORT, () => console.log('Žolík beží na porte ' + PORT));
+});
+
+// ---- voice: audio packets relayed between players of one table over WebSocket ----
+const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 });
+const rooms = new Map(); // code -> Map(slot -> {ws, pid})
+const peerList = room => [...room].map(([slot, v]) => ({ slot, pid: v.pid }));
+const sendPeers = room => { const msg = JSON.stringify({ t: 'peers', list: peerList(room) }); for (const v of room.values()) if (v.ws.readyState === 1) v.ws.send(msg); };
+server.on('upgrade', (req, sock, head) => {
+  const url = new URL(req.url, 'http://x');
+  const code = url.searchParams.get('room') || '', pid = url.searchParams.get('pid') || '';
+  if (!/\/api\/voice$/.test(url.pathname) || !/^[A-Z]{4}$/.test(code) || !/^[A-Za-z0-9_-]{1,40}$/.test(pid)) return sock.destroy();
+  wss.handleUpgrade(req, sock, head, ws => {
+    let room = rooms.get(code);
+    if (!room) rooms.set(code, room = new Map());
+    for (const [sl, v] of room) if (v.pid === pid) { v.ws.terminate(); room.delete(sl); } // same player reconnecting
+    let slot = 1; while (room.has(slot)) slot++;
+    if (slot > 12) return ws.close(1013, 'full');
+    room.set(slot, { ws, pid });
+    ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
+    ws.send(JSON.stringify({ t: 'hello', slot }));
+    sendPeers(room);
+    ws.on('message', (data, isBinary) => {
+      if (!isBinary || data.length > 4000) return;
+      const out = Buffer.allocUnsafe(data.length + 1); out[0] = slot; data.copy(out, 1);
+      for (const [sl, v] of room) if (sl !== slot && v.ws.readyState === 1 && v.ws.bufferedAmount < 256 * 1024) v.ws.send(out, { binary: true });
+    });
+    ws.on('close', () => {
+      if (room.get(slot)?.ws === ws) room.delete(slot);
+      if (room.size) sendPeers(room); else rooms.delete(code);
+    });
+  });
+});
+setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; ws.ping(); } }, 25000).unref();
+
+server.listen(PORT, () => console.log('Žolík beží na porte ' + PORT));

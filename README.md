@@ -23,3 +23,5 @@ Nahraď súbor public/index.html a spusti znova `docker compose up -d --build`.
 - Online stôl tu funguje bez účtu na claude.ai. Kto pozná adresu, môže založiť stôl alebo sa pripojiť cez kód.
   Ak chceš prístup obmedziť, zapni pre túto adresu Cloudflare Access.
 - Hra proti počítaču beží celá v prehliadači.
+- Hlasový hovor: zvuk ide cez tento server (WebSocket cez Cloudflare tunel), netreba otvárať ďalšie porty.
+  Prehliadač potrebuje HTTPS kvôli mikrofónu. Na hráča je to asi 16 kB/s v každom smere.
