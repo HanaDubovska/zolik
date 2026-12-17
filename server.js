@@ -9,7 +9,7 @@ const DATA = process.env.DATA_DIR || '/data';
 const FILE = path.join(DATA, 'stoly.json');
 const MAX_BODY = 300 * 1024;
 const MAX_AGE = 7 * 24 * 3600 * 1000; // tables idle for 7 days are removed
-const PATH_RE = /^stoly\/[A-Z]{4}(\/seats\/[A-Za-z0-9_-]{1,40})?$/;
+const PATH_RE = /^stoly\/[A-Z]{4}(\/(seats|live)\/[A-Za-z0-9_-]{1,40})?$/;
 const COL_RE = /^stoly\/[A-Z]{4}\/seats$/;
 
 let store = new Map(); // path -> {data, t}

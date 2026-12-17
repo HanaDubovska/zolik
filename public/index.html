@@ -468,12 +468,14 @@ function render(){
   $('menu').classList.add('hide');$('game').classList.remove('hide');
   ensureT();trackNew();
   const mi=me(),P=G.players[mi];
-  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty)':''} ${renBtn(p)}</span><span class="c">${p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
+  const lv=liveOk();
+  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty)':''} ${renBtn(p)}</span><span class="c">${lv&&i===G.turn?LIVE.n:p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
   // table
-  const tbl=T?T.table:G.table,old=T?oldIds():null,sel=T?T.sel:new Set();
+  const tbl=T?T.table:lv?LIVE.table:G.table,old=T?oldIds():lv?new Set(G.table.flat()):null,sel=T?T.sel:new Set(),wip=!!(T||lv);
+  if(T)pushLive();
   $('table').innerHTML=tbl.map((g,k)=>{const a=analyze(g);const ord=(a.ok?a.order:g.map(id=>({id}))).slice().reverse();
-    const isNew=T&&g.some(id=>!old.has(id));
-    return `<div class="grp ${a.ok?'':'bad'} ${isNew?'new':''}" data-drop="${k}">${ord.map(o=>cardHtml(o.id,{as:o.as,sel:sel.has(o.id),fresh:T&&!old.has(o.id),hl:isHl(o.id)})).join('')}</div>`}).join('')
+    const isNew=wip&&g.some(id=>!old.has(id));
+    return `<div class="grp ${a.ok?'':'bad'} ${isNew?'new':''}" data-drop="${k}">${ord.map(o=>cardHtml(o.id,{as:o.as,sel:sel.has(o.id),fresh:wip&&!old.has(o.id),hl:isHl(o.id)})).join('')}</div>`}).join('')
     +(T?`<div class="newz" data-drop="new">+ nová kôpka</div>`:'')
     +(!tbl.length&&!T?`<div class="small" style="padding:20px">Stôl je zatiaľ prázdny.</div>`:'');
   // hand
@@ -548,7 +550,21 @@ async function localDb(){
     collection:path=>({onSnapshot:(next)=>watch('col='+encodeURIComponent(path),arr=>next({docs:arr.map(x=>({id:x.id,exists:true,data:()=>x.data}))}))})
   };
 }
-function stopOnline(){SN={};unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
+// live view of the current player's table while they arrange it
+let LIVE=null,liveKey='',liveBusy=false,liveTimer=null;
+const liveOk=()=>mode==='on'&&!T&&LIVE&&G&&G.status==='play'&&LIVE.seq===G.seq&&LIVE.turn===G.turn&&Array.isArray(LIVE.table);
+function pushLive(){
+  if(mode!=='on'||!T||!DB||!code)return;
+  const k=JSON.stringify([T.seq,T.table,T.hand.length]);if(k===liveKey)return;
+  clearTimeout(liveTimer);liveTimer=setTimeout(async()=>{
+    if(liveBusy){liveTimer=setTimeout(pushLive,300);return}
+    if(!T)return;const k2=JSON.stringify([T.seq,T.table,T.hand.length]);if(k2===liveKey)return;
+    liveBusy=true;liveKey=k2;
+    try{await DB.doc('stoly/'+code+'/live/now').set({seq:T.seq,turn:G.turn,table:T.table,n:T.hand.length,t:Date.now()})}catch{liveKey=''}
+    liveBusy=false;
+  },250);
+}
+function stopOnline(){SN={};LIVE=null;liveKey='';unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
 function randCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let s='';const r=new Uint32Array(4);crypto.getRandomValues(r);for(const x of r)s+=A[x%A.length];return s}
 function myName(){const n=$('nm').value.trim()||'Hráč';LS.set('zolik.name',n);return n.slice(0,16)}
 async function createOnline(){
@@ -574,6 +590,7 @@ function joinOnline(c){
     }
     render();
   },e=>{toast('Spojenie so stolom zlyhalo ('+e.code+').')}));
+  unsubs.push(DB.doc('stoly/'+c+'/live/now').onSnapshot(s=>{LIVE=s.exists?clone(s.data()):null;if(G&&!T)render()},()=>{}));
   unsubs.push(DB.collection('stoly/'+c+'/seats').onSnapshot(q=>{
     const sn={};for(const d of q.docs){const v=d.data()||{};if(v.name)sn[d.id]=String(v.name).slice(0,16)}
     const chg=JSON.stringify(sn)!==JSON.stringify(SN);SN=sn;if(chg&&G&&G.status!=='lobby')render();
