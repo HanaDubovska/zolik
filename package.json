@@ -1,9 +1,9 @@
 {
   "name": "zolik",
-  "version": "2026.12.17.2",
+  "version": "2026.12.17.3",
   "private": true,
   "main": "server.js",
   "dependencies": {
-    "ws": "8.18.3"
+    "ws": "8.23.3"
   }
 }

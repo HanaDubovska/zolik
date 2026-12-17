@@ -137,8 +137,8 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
       <div id="onNo" class="small">Online stôl sa práve pripája…</div>
       <div id="onYes" class="hide">
         <div class="row"><button class="pri" id="bCreate">Založiť nový stôl</button></div>
-        <div class="row"><input id="jcode" maxlength="4" placeholder="Kód stola" style="width:9em;text-transform:uppercase"><button id="bJoin">Pripojiť sa</button></div>
-        <div class="small">Kto založí stôl, pošle ostatným štvorpísmenový kód.</div>
+        <div class="row"><input id="jcode" maxlength="6" placeholder="Kód stola" style="width:9em;text-transform:uppercase"><button id="bJoin">Pripojiť sa</button></div>
+        <div class="small">Kto založí stôl, pošle ostatným odkaz alebo šesťpísmenový kód.</div>
       </div>
     </div>
     <div class="panel">
@@ -190,7 +190,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.17.2</div>
+<div id="ver">verzia 2026.12.17.3</div>
 
 <script>
 {
@@ -646,8 +646,24 @@ function onRemoteDrag(m){
   rghost.style.left=(x-20)+'px';rghost.style.top=(y-30)+'px';rghost.classList.remove('hide');
   clearTimeout(rgTimer);rgTimer=setTimeout(()=>rghost.classList.add('hide'),2000);
 }
+// data from the shared store is untrusted: keep only the expected shapes (card ids 0-107, numbers, short strings)
+const cardsOk=a=>Array.isArray(a)?a.filter(x=>Number.isInteger(x)&&x>=0&&x<108):[];
+const int=(x,d=0)=>Number.isFinite(+x)?Math.trunc(+x):d;
+function cleanG(d){
+  if(!d||typeof d!=='object')return null;
+  const pl=(Array.isArray(d.players)?d.players:[]).filter(p=>p&&typeof p.id==='string'&&p.id).slice(0,4)
+    .map(p=>({id:p.id.slice(0,40),name:String(p.name==null?'Hráč':p.name).slice(0,16),bot:!!p.bot,hand:cardsOk(p.hand),opened:!!p.opened,score:int(p.score),last:int(p.last)}));
+  const st=d.set||{},n=pl.length,clamp=x=>Math.max(0,Math.min(Math.max(n-1,0),int(x)));
+  return {v:1,status:n&&['lobby','play','end'].includes(d.status)?d.status:'lobby',host:String(d.host||'').slice(0,40),
+    set:{jokers:!!st.jokers,hand:Math.max(5,Math.min(20,int(st.hand,14))),min:Math.max(0,Math.min(100,int(st.min,41)))},
+    players:pl,deck:cardsOk(d.deck),table:(Array.isArray(d.table)?d.table:[]).map(cardsOk).filter(x=>x.length),
+    turn:clamp(d.turn),starter:clamp(d.starter),round:Math.max(1,int(d.round,1)),pass:Math.max(0,int(d.pass)),seq:int(d.seq),
+    winner:Math.max(-1,Math.min(n-1,int(d.winner,-1))),log:(Array.isArray(d.log)?d.log:[]).slice(-8).map(x=>String(x).slice(0,200)),
+    kicked:(Array.isArray(d.kicked)?d.kicked:[]).slice(0,50).map(x=>String(x).slice(0,40))};
+}
+const cleanLive=d=>d&&typeof d==='object'?{seq:int(d.seq,-1),turn:int(d.turn,-1),n:Math.max(0,int(d.n)),table:(Array.isArray(d.table)?d.table:[]).slice(0,60).map(cardsOk).filter(x=>x.length)}:null;
 function stopOnline(){if(EV){const e=EV;EV=null;try{e.close()}catch{}}rghost.classList.add('hide');leaveCall();SN={};LIVE=null;liveKey='';unsubs.forEach(u=>{try{u()}catch{}});unsubs=[];code=null}
-function randCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let s='';const r=new Uint32Array(4);crypto.getRandomValues(r);for(const x of r)s+=A[x%A.length];return s}
+function randCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let s='';const r=new Uint32Array(6);crypto.getRandomValues(r);for(const x of r)s+=A[x%A.length];return s}
 function myName(){const n=$('nm').value.trim()||'Hráč';LS.set('zolik.name',n);return n.slice(0,16)}
 async function createOnline(){
   if(!DB)return;const c=randCode();
@@ -656,7 +672,7 @@ async function createOnline(){
   joinOnline(c);
 }
 function joinOnline(c){
-  c=String(c||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(c.length!==4||!DB){toast('Zadaj štvorpísmenový kód stola.');return}
+  c=String(c||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,6);if(c.length!==6||!DB){toast('Zadaj šesťpísmenový kód stola.');return}
   stopOnline();code=c;mode='on';G=null;T=null;openEv();
   try{history.replaceState(null,'','#stol-'+c)}catch{}
   let first=true;const tm=setTimeout(()=>{if(first)toast('Stôl sa zatiaľ nedá načítať, skúšam ďalej…')},10000);
@@ -664,7 +680,7 @@ function joinOnline(c){
     if(s.metadata.fromCache&&!s.exists)return;
     clearTimeout(tm);
     if(!s.exists){if(first){toast('Stôl s kódom '+c+' neexistuje.');leave()}return}
-    const d=clone(s.data());const wasFirst=first;first=false;
+    const d=cleanG(s.data());if(!d)return;const wasFirst=first;first=false;
     if(!G||d.seq>=G.seq){G=d;if(T&&T.seq!==G.seq)T=null}
     if(wasFirst&&!G.players.some(p=>p.id===PID)){
       if(G.status!=='lobby'){toast('Hra pri tomto stole už beží.');leave();return}
@@ -672,7 +688,7 @@ function joinOnline(c){
     }
     render();
   },e=>{toast('Spojenie so stolom zlyhalo ('+e.code+').')}));
-  unsubs.push(DB.doc('stoly/'+c+'/live/now').onSnapshot(s=>{LIVE=s.exists?clone(s.data()):null;if(G&&!T)render()},()=>{}));
+  unsubs.push(DB.doc('stoly/'+c+'/live/now').onSnapshot(s=>{LIVE=s.exists?cleanLive(s.data()):null;if(G&&!T)render()},()=>{}));
   unsubs.push(DB.collection('stoly/'+c+'/seats').onSnapshot(q=>{
     const sn={};for(const d of q.docs){const v=d.data()||{};if(v.name)sn[d.id]=String(v.name).slice(0,16)}
     const chg=JSON.stringify(sn)!==JSON.stringify(SN);SN=sn;if(chg&&G&&G.status!=='lobby')render();
@@ -697,7 +713,7 @@ function startOffline(){
 function showCont(){$('bCont').classList.toggle('hide',!LS.get('zolik.off'))}
 // ---------- events ----------
 $('bOff').onclick=startOffline;
-$('bCont').onclick=()=>{const g=LS.get('zolik.off');if(!g)return;stopOnline();mode='off';G=g;T=null;render()};
+$('bCont').onclick=()=>{const g=cleanG(LS.get('zolik.off'));if(!g)return;stopOnline();mode='off';G=g;T=null;render()};
 $('bCreate').onclick=createOnline;
 $('bJoin').onclick=()=>joinOnline($('jcode').value);
 document.addEventListener('keydown',e=>{if(e.target.id==='rnm2'&&e.key==='Enter')rename();if(e.key==='Escape')$('ren').classList.add('hide')});
@@ -787,14 +803,14 @@ showCont();
 // boot
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>mode==='off'&&G?{G}:{});
-const boot=d=>{if(d&&d.G&&!G){mode='off';G=d.G;T=null}render()};
+const boot=d=>{if(d&&d.G&&!G&&cleanG(d.G)){mode='off';G=cleanG(d.G);T=null}render()};
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 (async()=>{
   try{DB=window.claude&&window.claude.use?await window.claude.use('db'):null}catch{DB=null}
   if(!DB){DB=await localDb();LOCAL=!!DB;if(DB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
   $('onNo').textContent=DB?'':'Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.';
   $('onNo').classList.toggle('hide',!!DB);$('onYes').classList.toggle('hide',!DB);
-  const m=/^#stol-([A-Z]{4})$/.exec(location.hash);if(DB&&m&&!G){if(!LS.get('zolik.name'))askName=true;joinOnline(m[1])}
+  const m=/^#stol-([A-Z]{6})$/.exec(location.hash);if(DB&&m&&!G){if(!LS.get('zolik.name'))askName=true;joinOnline(m[1])}
 })();
 setTimeout(()=>{if(!DB)$('onNo').textContent='Online stôl tu nie je dostupný. Hra proti počítaču funguje vždy.'},12000);
 }
