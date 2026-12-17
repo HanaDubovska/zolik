@@ -468,7 +468,7 @@ function render(){
   $('menu').classList.add('hide');$('game').classList.remove('hide');
   ensureT();trackNew();
   const mi=me(),P=G.players[mi];
-  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty) <button class="ren" id="bRenG" title="Zmeniť meno" aria-label="Zmeniť meno">✎</button>':''}</span><span class="c">${p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
+  $('top').innerHTML=`<span class="ttl">Žolík</span>`+G.players.map((p,i)=>`<span class="pl ${i===G.turn&&G.status==='play'?'on':''}"><span class="n">${esc(pn(p))}${i===mi?' (ty)':''} ${renBtn(p)}</span><span class="c">${p.hand.length} k · ${p.score} b${p.opened?' · vyložil':''}</span></span>`).join('')+`<span class="deck"><span class="info">Kolo ${G.round}${mode==='on'?' · stôl '+esc(code):''}${G.set.jokers?'':' · bez žolíkov'}</span><button class="zm" id="zOut" aria-label="Oddialiť stôl">−</button><button class="zm" id="zIn" aria-label="Priblížiť stôl">+</button><span class="back"></span>${G.deck.length}<button id="bQuit">Odísť</button></span>`;
   // table
   const tbl=T?T.table:G.table,old=T?oldIds():null,sel=T?T.sel:new Set();
   $('table').innerHTML=tbl.map((g,k)=>{const a=analyze(g);const ord=(a.ok?a.order:g.map(id=>({id}))).slice().reverse();
@@ -510,21 +510,23 @@ function renderEnd(){
   $('endIn').innerHTML=`<h2>${w>=0?esc(pn(G.players[w]))+' vyhráva kolo '+G.round+'!':'Kolo '+G.round+' skončilo'}</h2><table><tr><th>Hráč</th><th>Karty na ruke</th><th>Trest</th><th>Spolu</th></tr>${rows}</table><div class="small">Menej bodov je lepšie. Ďalšie kolo začína ${esc(pn(G.players[G.starter]))}.</div><div class="row">${canNext?'<button class="pri" id="bNext">Ďalšie kolo</button>':'<span class="small">Čaká sa, kým zakladateľ stola spustí ďalšie kolo.</span>'}<button id="bMenu">Do menu</button></div>`;
 }
 function renderLobby(){
-  const host=G.host===PID,ae=document.activeElement,keep=ae&&ae.id==='rnm'?{v:ae.value,s:ae.selectionStart}:null;
+  const host=G.host===PID;
   $('lobbyIn').innerHTML=`<h2>Online stôl</h2><div>Kód stola: <span class="code">${esc(code)}</span></div><p class="small">Pošli tento kód ostatným. Pripoja sa cez „Online stôl“ → „Pripojiť sa“.</p>
-  <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td>${p.id===PID?`<span class="row" style="margin:0"><input id="rnm" maxlength="16" value="${esc(pn(p))}" aria-label="Tvoje meno" style="width:10em"><button id="bRen">Zmeniť meno</button></span>`:esc(pn(p))+(p.bot?' (počítač)':'')}</td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
+  <table>${G.players.map((p,i)=>`<tr><td>${i+1}.</td><td><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap">${esc(pn(p))}${p.id===PID?' (ty)':''}${p.bot?' (počítač)':''} ${renBtn(p)}</span></td><td>${host&&p.id!==PID?`<button data-kick="${i}">Odobrať</button>`:''}</td></tr>`).join('')}</table>
   <div class="small">Žolíky: ${G.set.jokers?'áno':'nie'} · ${G.set.hand} kariet · otvorenie ${G.set.min} b</div>
   <div class="row">${host?`<button id="bBot" ${G.players.length>=4?'disabled':''}>Pridať počítač</button><button class="pri" id="bStart" ${G.players.length<2?'disabled':''}>Začať hru</button>`:'<span class="small">Čaká sa, kým zakladateľ spustí hru.</span>'}<button id="bLeave">Odísť</button></div>`;
-  if(keep){const i=$('rnm');i.value=keep.v;i.focus();try{i.setSelectionRange(keep.s,keep.s)}catch{}}
 }
-function rename(i=$('rnm')){
-  if(!i||!G)return;const n=i.value.trim().slice(0,16);if(!n)return;
-  $('nm').value=n;LS.set('zolik.name',n);$('ren').classList.add('hide');
-  if(mode==='off'){G.players[0].name=n;LS.set('zolik.off',G);render();return}
-  if(G.status!=='lobby'){SN[PID]=n;render();DB.doc('stoly/'+code+'/seats/'+PID).set({name:n,t:Date.now()}).catch(()=>toast('Meno sa nepodarilo zmeniť.'));return}
-  if(G.host===PID){const g=clone(G);const p=g.players.find(x=>x.id===PID);if(p&&p.name!==n){p.name=n;commit(g)}}
-  else DB.doc('stoly/'+code+'/seats/'+PID).set({name:n,t:Date.now()}).then(()=>toast('Meno zmenené.')).catch(()=>toast('Meno sa nepodarilo zmeniť.'));
-  i.blur();
+let renId=null;
+const canRen=p=>p.id===PID||(mode==='off'&&p.bot)||(mode==='on'&&G.host===PID);
+const renBtn=p=>canRen(p)?`<button class="ren" data-rid="${esc(p.id)}" title="Zmeniť meno" aria-label="Zmeniť meno">✎</button>`:'';
+function openRen(id){const p=G&&G.players.find(x=>x.id===id);if(!p||!canRen(p))return;renId=id;$('rnm2').value=pn(p);$('ren').classList.remove('hide');$('rnm2').focus();$('rnm2').select()}
+function rename(){
+  const p=G&&G.players.find(x=>x.id===renId);$('ren').classList.add('hide');if(!p)return;
+  const n=$('rnm2').value.trim().slice(0,16);if(!n||n===pn(p))return;
+  if(p.id===PID){$('nm').value=n;LS.set('zolik.name',n)}
+  if(mode==='off'){p.name=p.bot&&!/\(PC\)$/.test(n)?n+' (PC)':n;LS.set('zolik.off',G);render();return}
+  SN[p.id]=n;render();
+  DB.doc('stoly/'+code+'/seats/'+p.id).set({name:n,t:Date.now()}).catch(()=>toast('Meno sa nepodarilo zmeniť.'));
 }
 // ---------- online ----------
 // own-server store (Docker): same small API as the claude.ai db, over fetch + server-sent events
@@ -592,7 +594,7 @@ $('bOff').onclick=startOffline;
 $('bCont').onclick=()=>{const g=LS.get('zolik.off');if(!g)return;stopOnline();mode='off';G=g;T=null;render()};
 $('bCreate').onclick=createOnline;
 $('bJoin').onclick=()=>joinOnline($('jcode').value);
-document.addEventListener('keydown',e=>{if(e.target.id==='rnm'&&e.key==='Enter')rename();if(e.target.id==='rnm2'&&e.key==='Enter')rename($('rnm2'));if(e.key==='Escape')$('ren').classList.add('hide')});
+document.addEventListener('keydown',e=>{if(e.target.id==='rnm2'&&e.key==='Enter')rename();if(e.key==='Escape')$('ren').classList.add('hide')});
 $('jcode').onkeydown=e=>{if(e.key==='Enter')joinOnline($('jcode').value)};
 document.addEventListener('click',e=>{if(e.target.id==='bQuit')leave()});
 $('aDone').onclick=doDone;
@@ -614,9 +616,8 @@ document.addEventListener('click',e=>{
   if(t.id==='bNext'){const g=clone(G);g.round++;deal(g);commit(g)}
   else if(t.id==='bMenu')leave();
   else if(t.id==='bLeave')leave();
-  else if(t.id==='bRen')rename();
-  else if(t.id==='bRenG'){const mi=me();if(mi<0)return;$('rnm2').value=pn(G.players[mi]);$('ren').classList.remove('hide');$('rnm2').focus()}
-  else if(t.id==='bRen2')rename($('rnm2'));
+  else if(t.dataset&&t.dataset.rid)openRen(t.dataset.rid);
+  else if(t.id==='bRen2')rename();
   else if(t.id==='bRenX')$('ren').classList.add('hide');
   else if(t.id==='bBot'){const g=clone(G);const k=g.players.filter(p=>p.bot).length;g.players.push({id:'bot'+k+Date.now(),name:funnyNames(1,g.players.map(p=>p.name))[0]+' (PC)',bot:true,hand:[],opened:false,score:0,last:0});commit(g)}
   else if(t.id==='bStart'){const g=clone(G);deal(g);commit(g)}
