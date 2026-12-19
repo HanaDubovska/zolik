@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--felt:#0e5160;--felt2:#0a3d49;--deep:#072c35;--ink:#f3f7f7;--muted:#a9c6cb;--acc:#ff7a59;--ok:#7be0a8;--bad:#ff5d6c;--card:#fff;--red:#c8213a;--blk:#18181b;--cw:clamp(42px,5.4vw,64px)}
+:root{color-scheme:dark;--felt:#0e5160;--felt2:#0a3d49;--deep:#072c35;--ink:#f3f7f7;--muted:#a9c6cb;--acc:#ff7a59;--ok:#7be0a8;--bad:#ff5d6c;--card:#fff;--red:#c8102e;--blk:#111111;--cw:clamp(42px,5.4vw,64px)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt2) 70%,var(--deep));color:var(--ink);font:16px/1.45 Lexend,system-ui,sans-serif;overflow-x:clip}
@@ -92,7 +92,7 @@ button.hang{background:#d7354a;color:#fff}
 .acts .sp{flex:1}
 /* card */
 .card{width:var(--cw);height:calc(var(--cw)*1.4);flex:none;background:var(--card);border-radius:calc(var(--cw)*.1);box-shadow:0 1px 0 #0003,0 3px 8px #0004;position:relative;color:var(--blk);user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;transition:transform .12s}
-.card.r{color:var(--red)}.card.s3{color:#5b6478}.card.s2{color:#ea5a2c}
+.card.r{color:var(--red)}.card.s3{color:#8a97a4}.card.s2{color:#f598ae}
 .card b{position:absolute;left:calc(var(--cw)*.08);top:calc(var(--cw)*.04);font-size:calc(var(--cw)*.3);font-weight:800;line-height:1;letter-spacing:-.04em}
 .card i{position:absolute;left:calc(var(--cw)*.09);top:calc(var(--cw)*.36);font-style:normal;font-size:calc(var(--cw)*.24);line-height:1}
 .card em{position:absolute;right:calc(var(--cw)*.08);bottom:calc(var(--cw)*.06);font-style:normal;font-size:calc(var(--cw)*.5);line-height:1}
@@ -196,7 +196,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.19.1</div>
+<div id="ver">verzia 2026.12.19.2</div>
 
 <script>
 {
