@@ -92,7 +92,7 @@ button.hang{background:#d7354a;color:#fff}
 .acts .sp{flex:1}
 /* card */
 .card{width:var(--cw);height:calc(var(--cw)*1.4);flex:none;background:var(--card);border-radius:calc(var(--cw)*.1);box-shadow:0 1px 0 #0003,0 3px 8px #0004;position:relative;color:var(--blk);user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;transition:transform .12s}
-.card.r{color:var(--red)}
+.card.r{color:var(--red)}.card.s3{color:#5b6478}.card.s2{color:#ea5a2c}
 .card b{position:absolute;left:calc(var(--cw)*.08);top:calc(var(--cw)*.04);font-size:calc(var(--cw)*.3);font-weight:800;line-height:1;letter-spacing:-.04em}
 .card i{position:absolute;left:calc(var(--cw)*.09);top:calc(var(--cw)*.36);font-style:normal;font-size:calc(var(--cw)*.24);line-height:1}
 .card em{position:absolute;right:calc(var(--cw)*.08);bottom:calc(var(--cw)*.06);font-style:normal;font-size:calc(var(--cw)*.5);line-height:1}
@@ -196,7 +196,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.17.8</div>
+<div id="ver">verzia 2026.12.19.1</div>
 
 <script>
 {
@@ -211,7 +211,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function cardHtml(id,o={}){
   const cls=['card'];if(o.sel)cls.push('sel');if(o.fresh)cls.push('fresh');if(o.hl)cls.push('hl');
   if(isJ(id))return `<div class="${cls.join(' ')} jk" data-id="${id}"><b>Ž</b><em>★</em>${o.as?`<small>${o.as}</small>`:''}</div>`;
-  const c=cd(id);if(c.s===1||c.s===2)cls.push('r');
+  const c=cd(id);if(c.s===1||c.s===2)cls.push('r');cls.push('s'+c.s);
   return `<div class="${cls.join(' ')}" data-id="${id}"><b>${rl(c.r)}</b><i>${SU[c.s]}</i><em>${SU[c.s]}</em></div>`;
 }
 // group analysis: valid set or run, value, display order
