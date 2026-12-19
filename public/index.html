@@ -196,7 +196,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #ffffff22;text-align:left;font-siz
 <div id="endo" class="overlay hide"><div class="dlg" id="endIn"></div></div>
 <div id="ren" class="overlay hide"><div class="dlg" style="max-width:380px"><h2>Zmeniť meno</h2><div class="row"><input id="rnm2" maxlength="16" aria-label="Nové meno"></div><div class="row"><button class="pri" id="bRen2">Uložiť</button><button id="bRenX">Zrušiť</button></div></div></div>
 <div id="toast" class="hide"></div>
-<div id="ver">verzia 2026.12.19.2</div>
+<div id="ver">verzia 2026.12.19.3</div>
 
 <script>
 {
@@ -447,19 +447,34 @@ function sortHand(h,m=sortMode){
   if(sortDir<0){const j=r.filter(isJ);return r.filter(id=>!isJ(id)).reverse().concat(j)}
   return r;
 }
-let order=[],sortDir=LS.get('zolik.dir')||1;
+let order=[],orderKey='',sortDir=LS.get('zolik.dir')||1;
 function handView(ids){
+  // a new round or another table starts a fresh order, so ids left over from an old hand cannot pin new cards to stale spots
+  const k=(mode||'')+':'+(code||'')+':'+(G?G.round:0);
+  if(k!==orderKey){orderKey=k;order=[]}
   const pos=new Map(order.map((id,i)=>[id,i]));
   const fresh=ids.filter(id=>!pos.has(id));
-  if(fresh.length===ids.length&&ids.length>1)order=sortHand(ids);
+  if(ids.length>1&&fresh.length*2>ids.length)order=sortHand(ids);
   else if(fresh.length){
-    // a new card goes next to the card it follows in the sort order, even in a hand arranged by hand
-    const all=sortHand(ids);
+    // a new card goes next to the closest card of the same suit (by rank), even in a hand arranged by hand
+    const all=sortHand(ids),dir=sortDir<0?-1:1;
     for(const f of fresh){
-      const i=all.indexOf(f);let prev=null,next=null;
-      for(let j=i-1;j>=0;j--)if(order.includes(all[j])&&!fresh.includes(all[j])){prev=all[j];break}
-      if(prev==null)for(let j=i+1;j<all.length;j++)if(order.includes(all[j])&&!fresh.includes(all[j])){next=all[j];break}
-      const at=prev!=null?order.indexOf(prev)+1:next!=null?order.indexOf(next):order.length;
+      const cur=order.filter(id=>ids.includes(id));
+      let at=-1;
+      if(!isJ(f)&&sortMode==='suit'){
+        const c=cd(f),same=cur.filter(id=>!isJ(id)&&cd(id).s===c.s);
+        if(same.length){
+          const lo=same.filter(id=>cd(id).r*dir<=c.r*dir).sort((x,y)=>cd(y).r*dir-cd(x).r*dir)[0];
+          const hi=same.filter(id=>cd(id).r*dir>c.r*dir).sort((x,y)=>cd(x).r*dir-cd(y).r*dir)[0];
+          at=lo!=null?order.indexOf(lo)+1:order.indexOf(hi);
+        }
+      }
+      if(at<0){
+        const i=all.indexOf(f);let prev=null,next=null;
+        for(let j=i-1;j>=0;j--)if(cur.includes(all[j])){prev=all[j];break}
+        if(prev==null)for(let j=i+1;j<all.length;j++)if(cur.includes(all[j])){next=all[j];break}
+        at=prev!=null?order.indexOf(prev)+1:next!=null?order.indexOf(next):order.length;
+      }
       order.splice(at,0,f);
     }
   }
